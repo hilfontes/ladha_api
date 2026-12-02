@@ -1,0 +1,590 @@
+// LADHA — modelo de dados (PostgreSQL). Ver spec/README.md §6 e §7.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Associados (UC-01 a UC-05) ─────────────────────────────────────────────
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum MemberOccupation {
+  WORKER
+  STUDENT
+  OTHER
+}
+
+enum MemberCondition {
+  HEMOPHILIA_A
+  HEMOPHILIA_B
+  SICKLE_CELL
+  VON_WILLEBRAND
+}
+
+enum GuardianRelationship {
+  FATHER
+  MOTHER
+  TUTOR
+  OTHER
+}
+
+enum InactivationCause {
+  WITHDRAWAL
+  DEATH
+  EXCLUSION
+  OTHER
+}
+
+/// Ficha de Associado (UC-01). Secções A–F da ficha em papel.
+model Member {
+  id           String @id @default(uuid()) @db.Uuid
+  /// "Ficha nº" — sequencial; pode ser indicado na migração de fichas em papel (UC-01 A1).
+  memberNumber Int    @unique @default(autoincrement()) @map("member_number")
+
+  // A — Identificação
+  fullName         String   @map("full_name") @db.VarChar(150)
+  birthDate        DateTime @map("birth_date") @db.Date
+  /// ISO 3166-1 alfa-2 (AO = angolana).
+  nationality      String   @default("AO") @db.Char(2)
+  idDocumentNumber String?  @unique @map("id_document_number") @db.VarChar(30)
+  /// Caminho no storage privado (nunca público).
+  photoPath        String?  @map("photo_path") @db.VarChar(255)
+
+  // B — Residência e contactos
+  address        String       @db.VarChar(250)
+  provinceId     Int          @map("province_id")
+  province       Province     @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  municipalityId Int          @map("municipality_id")
+  municipality   Municipality @relation(fields: [municipalityId], references: [id], onDelete: Restrict)
+  /// E.164 (ex.: +244923000101)
+  phone          String       @db.VarChar(20)
+  phoneAlt       String?      @map("phone_alt") @db.VarChar(20)
+  email          String?      @unique @db.VarChar(254)
+
+  // C — Situação profissional
+  occupation      MemberOccupation
+  occupationOther String?          @map("occupation_other") @db.VarChar(100)
+
+  // D — Ligação à causa (dados de saúde: RN-09)
+  familyHemophilia        Boolean           @default(false) @map("family_hemophilia")
+  familyHemophiliaDetails String?           @map("family_hemophilia_details") @db.VarChar(150)
+  familySickleCell        Boolean           @default(false) @map("family_sickle_cell")
+  familySickleCellDetails String?           @map("family_sickle_cell_details") @db.VarChar(150)
+  conditions              MemberCondition[]
+  healthDataConsentAt     DateTime?         @map("health_data_consent_at") @db.Timestamptz(3)
+  signedFormPath          String?           @map("signed_form_path") @db.VarChar(255)
+
+  // E — Encarregado de educação (menores)
+  guardianName         String?               @map("guardian_name") @db.VarChar(150)
+  guardianRelationship GuardianRelationship? @map("guardian_relationship")
+  guardianPhone        String?               @map("guardian_phone") @db.VarChar(20)
+  guardianEmail        String?               @map("guardian_email") @db.VarChar(254)
+
+  // F — Dados administrativos
+  status        MemberStatus @default(ACTIVE)
+  admissionDate DateTime     @map("admission_date") @db.Timestamptz(3)
+  /// Observações internas — nunca visíveis ao associado.
+  notes         String?      @db.VarChar(1000)
+
+  /// Migração (UC-01 A1): jóia paga antes do sistema existir.
+  legacyJoiningFeePaid  Boolean   @default(false) @map("legacy_joining_fee_paid")
+  /// Migração (UC-01 A1): "Quotas regularizadas até" — 1.º dia do mês.
+  legacyDuesPaidThrough DateTime? @map("legacy_dues_paid_through") @db.Date
+
+  /// Nome sem acentos e em minúsculas — pesquisa e detecção de duplicados.
+  nameNormalized String @map("name_normalized") @db.VarChar(150)
+  /// Nome, nº, email, telefones e BI normalizados — pesquisa livre (UC-02).
+  searchText     String @map("search_text")
+
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  payments      Payment[]
+  statusChanges MemberStatusChange[]
+  adminUser     AdminUser?
+
+  @@index([status])
+  @@index([admissionDate])
+  @@index([nameNormalized, birthDate])
+  @@index([provinceId, municipalityId])
+  @@map("members")
+}
+
+/// Histórico de mudanças de estado (UC-03). Define os períodos sem quotas.
+model MemberStatusChange {
+  id                String             @id @default(uuid()) @db.Uuid
+  memberId          String             @map("member_id") @db.Uuid
+  member            Member             @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  fromStatus        MemberStatus       @map("from_status")
+  toStatus          MemberStatus       @map("to_status")
+  effectiveDate     DateTime           @map("effective_date") @db.Date
+  reason            String             @db.VarChar(500)
+  inactivationCause InactivationCause? @map("inactivation_cause")
+  changedBy         String             @map("changed_by") @db.VarChar(150)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([memberId, effectiveDate])
+  @@map("member_status_changes")
+}
+
+// ─── Tabelas de referência (UC-19) ──────────────────────────────────────────
+
+model Province {
+  id             Int            @id @default(autoincrement())
+  name           String         @unique @db.VarChar(60)
+  municipalities Municipality[]
+  members        Member[]
+
+  @@map("provinces")
+}
+
+model Municipality {
+  id         Int      @id @default(autoincrement())
+  provinceId Int      @map("province_id")
+  province   Province @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  name       String   @db.VarChar(80)
+  members    Member[]
+
+  @@unique([provinceId, name])
+  @@map("municipalities")
+}
+
+// ─── Auditoria (UC-A05) — append-only ───────────────────────────────────────
+
+/// Imutável: um trigger na BD rejeita UPDATE e DELETE (ver migração).
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  action     String   @db.VarChar(60)
+  result     String   @default("SUCCESS") @db.VarChar(10)
+  entityType String   @map("entity_type") @db.VarChar(40)
+  entityId   String?  @map("entity_id") @db.VarChar(60)
+  actorId    String?  @map("actor_id") @db.VarChar(60)
+  actorName  String   @map("actor_name") @db.VarChar(150)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  userAgent  String?  @map("user_agent")
+  details    Json?
+
+  @@index([entityType, entityId, occurredAt(sort: Desc)])
+  @@index([action, occurredAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ─── Pagamentos e recibos (UC-08 a UC-12, UC-16) ────────────────────────────
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  EXPIRED
+  VOIDED
+  TO_REFUND
+  REFUNDED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  BANK_DEPOSIT
+  MULTICAIXA_EXPRESS
+  POS
+  CASH
+}
+
+enum PaymentOrigin {
+  ADMIN
+  MEMBER
+}
+
+enum PaymentLineType {
+  JOINING_FEE
+  MONTHLY_DUE
+  TICKET
+}
+
+/// Periodicidade escolhida para as quotas (UC-06): nº de meses do pagamento.
+enum PaymentPeriodicity {
+  MONTHLY
+  QUARTERLY
+  SEMIANNUAL
+  ANNUAL
+  CUSTOM
+}
+
+/// Motivos de rejeição (UC-10).
+enum PaymentRejectionReason {
+  ILLEGIBLE_PROOF
+  NOT_IN_STATEMENT
+  AMOUNT_MISMATCH
+  DUPLICATE_PROOF
+  OTHER
+}
+
+enum ReceiptStatus {
+  VALID
+  VOIDED
+  REFUNDED
+}
+
+/// Tabela de valores da jóia e das quotas (UC-06), em vigor a partir de `validFrom`.
+model FeeTable {
+  id                String   @id @default(uuid()) @db.Uuid
+  /// 1.º dia do mês de início de vigência.
+  validFrom         DateTime @unique @map("valid_from") @db.Date
+  createdByName     String   @default("Sistema") @map("created_by_name") @db.VarChar(150)
+  joiningFee        Decimal  @map("joining_fee") @db.Decimal(14, 2)
+  monthlyDueWorker  Decimal  @map("monthly_due_worker") @db.Decimal(14, 2)
+  monthlyDueStudent Decimal  @map("monthly_due_student") @db.Decimal(14, 2)
+  monthlyDueOther   Decimal  @map("monthly_due_other") @db.Decimal(14, 2)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("fee_tables")
+}
+
+/// Contas bancárias da LADHA (UC-06) — "conta de destino" dos pagamentos.
+model BankAccount {
+  id            String    @id @default(uuid()) @db.Uuid
+  position      Int
+  bank          String    @db.VarChar(80)
+  holder        String    @db.VarChar(150)
+  iban          String    @unique @db.VarChar(34)
+  accountNumber String?   @map("account_number") @db.VarChar(30)
+  active        Boolean   @default(true)
+  payments      Payment[]
+
+  @@map("bank_accounts")
+}
+
+model Payment {
+  id       String  @id @default(uuid()) @db.Uuid
+  /// Nulo para compradores externos de ingressos (UC-14).
+  memberId String? @map("member_id") @db.Uuid
+  member   Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  // Snapshot do pagador no momento do pagamento (como no recibo).
+  payerName         String  @map("payer_name") @db.VarChar(150)
+  payerPhone        String? @map("payer_phone") @db.VarChar(20)
+  payerMemberNumber Int?    @map("payer_member_number")
+  /// Comprador externo (UC-14): email opcional para receber os ingressos e o recibo.
+  payerEmail        String? @map("payer_email") @db.VarChar(254)
+
+  /// Nulo numa reserva de ingressos à espera do comprovativo (UC-15) ou num pedido gratuito.
+  method               PaymentMethod?
+  reference            String?             @db.VarChar(100)
+  destinationAccountId String?             @map("destination_account_id") @db.Uuid
+  destinationAccount   BankAccount?        @relation(fields: [destinationAccountId], references: [id], onDelete: Restrict)
+  origin               PaymentOrigin
+  status               PaymentStatus       @default(PENDING)
+  periodicity          PaymentPeriodicity?
+  /// Desconto da periodicidade (Kz); total = Σ linhas − desconto.
+  discount             Decimal             @default(0) @db.Decimal(14, 2)
+  total                Decimal             @db.Decimal(14, 2)
+  paidAt               DateTime?           @map("paid_at") @db.Timestamptz(3)
+  notes                String?             @db.VarChar(500)
+  /// Comprovativo no storage privado.
+  proofPath            String?             @map("proof_path") @db.VarChar(255)
+  proofContentType     String?             @map("proof_content_type") @db.VarChar(50)
+  possibleDuplicate    Boolean             @default(false) @map("possible_duplicate")
+  /// UC-09 A2: nova submissão de um pagamento rejeitado.
+  resubmissionOfId     String?             @map("resubmission_of_id") @db.Uuid
+
+  submittedAt      DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  registeredById   String?  @map("registered_by_id") @db.VarChar(60)
+  registeredByName String   @map("registered_by_name") @db.VarChar(150)
+
+  confirmedAt     DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  confirmedById   String?   @map("confirmed_by_id") @db.VarChar(60)
+  confirmedByName String?   @map("confirmed_by_name") @db.VarChar(150)
+
+  rejectedAt       DateTime?               @map("rejected_at") @db.Timestamptz(3)
+  rejectedByName   String?                 @map("rejected_by_name") @db.VarChar(150)
+  rejectionReason  PaymentRejectionReason? @map("rejection_reason")
+  rejectionDetails String?                 @map("rejection_details") @db.VarChar(500)
+
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(3)
+
+  voidedAt     DateTime? @map("voided_at") @db.Timestamptz(3)
+  voidedByName String?   @map("voided_by_name") @db.VarChar(150)
+  voidReason   String?   @map("void_reason") @db.VarChar(500)
+
+  // UC-15 — reserva de ingressos: expira se o comprovativo não chegar a tempo.
+  reservationExpiresAt DateTime? @map("reservation_expires_at") @db.Timestamptz(3)
+  expiredAt            DateTime? @map("expired_at") @db.Timestamptz(3)
+
+  // UC-16 — reembolsos e conversão em donativo (só compras de ingressos).
+  refundRequestedAt   DateTime?      @map("refund_requested_at") @db.Timestamptz(3)
+  refundRequestReason String?        @map("refund_request_reason") @db.VarChar(500)
+  refundedAt          DateTime?      @map("refunded_at") @db.Timestamptz(3)
+  refundedByName      String?        @map("refunded_by_name") @db.VarChar(150)
+  refundMethod        PaymentMethod? @map("refund_method")
+  refundDate          DateTime?      @map("refund_date") @db.Date
+  refundReference     String?        @map("refund_reference") @db.VarChar(100)
+  refundReason        String?        @map("refund_reason") @db.VarChar(500)
+  refundProofPath     String?        @map("refund_proof_path") @db.VarChar(255)
+  refundProofType     String?        @map("refund_proof_type") @db.VarChar(50)
+  donationAt          DateTime?      @map("donation_at") @db.Timestamptz(3)
+  donationByName      String?        @map("donation_by_name") @db.VarChar(150)
+  donationNote        String?        @map("donation_note") @db.VarChar(500)
+
+  lines   PaymentLine[]
+  receipt Receipt?
+  tickets Ticket[]
+
+  @@index([status, submittedAt])
+  @@index([submittedAt(sort: Desc)])
+  @@index([confirmedAt])
+  @@index([memberId, status])
+  @@index([reference])
+  @@index([status, reservationExpiresAt])
+  @@map("payments")
+}
+
+/// Recibo (UC-12): criado na confirmação, nunca apagado; conteúdo em snapshot imutável.
+model Receipt {
+  id               String        @id @default(uuid()) @db.Uuid
+  paymentId        String        @unique @map("payment_id") @db.Uuid
+  payment          Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  /// "RC AAAA/NNNNNN"
+  number           String        @unique @db.VarChar(20)
+  year             Int
+  sequence         Int
+  issuedAt         DateTime      @map("issued_at") @db.Timestamptz(3)
+  /// Código de verificação pública (8 caracteres).
+  verificationCode String        @unique @map("verification_code") @db.Char(8)
+  snapshot         Json
+  status           ReceiptStatus @default(VALID)
+  statusChangedAt  DateTime?     @map("status_changed_at") @db.Timestamptz(3)
+  statusReason     String?       @map("status_reason") @db.VarChar(500)
+
+  @@unique([year, sequence])
+  @@index([issuedAt])
+  @@map("receipts")
+}
+
+/// Último nº de recibo emitido em cada ano (lock de linha → sem lacunas nem duplicados).
+model ReceiptSequence {
+  year       Int @id
+  lastNumber Int @map("last_number")
+
+  @@map("receipt_sequences")
+}
+
+model PaymentLine {
+  id        String          @id @default(uuid()) @db.Uuid
+  paymentId String          @map("payment_id") @db.Uuid
+  payment   Payment         @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  position  Int
+  type      PaymentLineType
+  /// Valor em Kz (AOA).
+  amount    Decimal         @db.Decimal(14, 2)
+
+  /// MONTHLY_DUE: 1.º dia do mês da quota.
+  periodMonth DateTime? @map("period_month") @db.Date
+
+  // TICKET: tipo de ingresso + snapshot dos nomes.
+  ticketTypeId   String?     @map("ticket_type_id") @db.Uuid
+  ticketType     TicketType? @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+  quantity       Int?
+  activityTitle  String?     @map("activity_title") @db.VarChar(160)
+  ticketTypeName String?     @map("ticket_type_name") @db.VarChar(60)
+
+  tickets Ticket[]
+
+  @@unique([paymentId, position])
+  @@index([ticketTypeId])
+  @@index([type, periodMonth])
+  @@map("payment_lines")
+}
+
+// ─── Actividades e ingressos (UC-13 a UC-16) ────────────────────────────────
+
+enum ActivityPublication {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+}
+
+enum ActivityCategory {
+  FUNDRAISING
+  TRAINING
+  SOCIAL
+  AWARENESS
+  SPORTS
+  OTHER
+}
+
+model Activity {
+  id              String              @id @default(uuid()) @db.Uuid
+  title           String              @db.VarChar(160)
+  category        ActivityCategory
+  /// Texto com formatação simples (negrito, listas, ligações). Até 5000 caracteres.
+  description     String              @default("")
+  /// Datas nulas só em rascunho (ex.: actividade duplicada, UC-13 critério 4).
+  startsAt        DateTime?           @map("starts_at") @db.Timestamptz(3)
+  endsAt          DateTime?           @map("ends_at") @db.Timestamptz(3)
+  /// Nome do local.
+  location        String              @default("") @db.VarChar(200)
+  /// Morada / cidade.
+  city            String              @default("") @db.VarChar(120)
+  /// Caminho relativo no storage público (ex.: activities/x.jpg).
+  posterPath      String?             @map("poster_path") @db.VarChar(255)
+  /// Nulo = sem limite.
+  capacity        Int?
+  /// Nulos em rascunho: na publicação passam a "agora" e ao início da actividade.
+  salesStartAt    DateTime?           @map("sales_start_at") @db.Timestamptz(3)
+  salesEndAt      DateTime?           @map("sales_end_at") @db.Timestamptz(3)
+  maxPerPurchase  Int                 @default(10) @map("max_per_purchase")
+  publication     ActivityPublication @default(DRAFT)
+  visibleInPortal Boolean             @default(true) @map("visible_in_portal")
+  publishedAt     DateTime?           @map("published_at") @db.Timestamptz(3)
+
+  cancelledAt        DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelledByName    String?   @map("cancelled_by_name") @db.VarChar(150)
+  cancellationReason String?   @map("cancellation_reason") @db.VarChar(500)
+
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ticketTypes TicketType[]
+  tickets     Ticket[]
+
+  @@index([startsAt])
+  @@map("activities")
+}
+
+model TicketType {
+  id                   String   @id @default(uuid()) @db.Uuid
+  activityId           String   @map("activity_id") @db.Uuid
+  activity             Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  position             Int
+  name                 String   @db.VarChar(60)
+  /// Kz; 0 = gratuito.
+  price                Decimal  @db.Decimal(14, 2)
+  /// Nulo = sem limite próprio.
+  quantity             Int?
+  membersOnly          Boolean  @default(false) @map("members_only")
+  /// Só associados "Em dia" (UC-07) o podem comprar.
+  requiresDuesUpToDate Boolean  @default(false) @map("requires_dues_up_to_date")
+  /// Permite desactivar um tipo sem o apagar.
+  active               Boolean  @default(true)
+
+  paymentLines PaymentLine[]
+  tickets      Ticket[]
+
+  @@unique([activityId, name])
+  @@map("ticket_types")
+}
+
+enum TicketStatus {
+  ISSUED
+  VOIDED
+  REFUNDED
+}
+
+/// Ingresso emitido na confirmação do pagamento (UC-14 passo 8), um por unidade.
+/// Nunca é apagado (RN-07); o conteúdo é imutável (trigger na BD).
+model Ticket {
+  id              String       @id @default(uuid()) @db.Uuid
+  /// "ING AAAA/NNNNNN"
+  number          String       @unique @db.VarChar(20)
+  year            Int
+  sequence        Int
+  paymentId       String       @map("payment_id") @db.Uuid
+  payment         Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  paymentLineId   String       @map("payment_line_id") @db.Uuid
+  paymentLine     PaymentLine  @relation(fields: [paymentLineId], references: [id], onDelete: Restrict)
+  ticketTypeId    String       @map("ticket_type_id") @db.Uuid
+  ticketType      TicketType   @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+  activityId      String       @map("activity_id") @db.Uuid
+  activity        Activity     @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  /// Snapshot no momento da emissão.
+  ticketTypeName  String       @map("ticket_type_name") @db.VarChar(60)
+  price           Decimal      @db.Decimal(14, 2)
+  holderName      String       @map("holder_name") @db.VarChar(150)
+  issuedAt        DateTime     @map("issued_at") @db.Timestamptz(3)
+  status          TicketStatus @default(ISSUED)
+  statusChangedAt DateTime?    @map("status_changed_at") @db.Timestamptz(3)
+
+  @@unique([year, sequence])
+  @@index([activityId, status])
+  @@index([paymentId])
+  @@map("tickets")
+}
+
+/// Último nº de ingresso emitido em cada ano (como os recibos).
+model TicketSequence {
+  year       Int @id
+  lastNumber Int @map("last_number")
+
+  @@map("ticket_sequences")
+}
+
+// ─── Configurações (UC-06, UC-19) ───────────────────────────────────────────
+
+/// Configurações por chave (billing, organization, system), em JSON validado pelo domínio.
+model SystemSetting {
+  key           String   @id @db.VarChar(40)
+  value         Json
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedByName String   @map("updated_by_name") @db.VarChar(150)
+
+  @@map("system_settings")
+}
+
+/// Termos e Política de Privacidade, versionados (UC-19). Nunca se alteram depois de publicados.
+model TermsVersion {
+  id              String   @id @default(uuid()) @db.Uuid
+  version         Int      @unique
+  title           String   @db.VarChar(150)
+  content         String
+  publishedAt     DateTime @map("published_at") @db.Timestamptz(3)
+  publishedByName String   @map("published_by_name") @db.VarChar(150)
+
+  @@map("terms_versions")
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum AdminStatus {
+  ACTIVE
+  BLOCKED
+  DISABLED
+}
+
+/// Contas da administração (UC-19). Nunca são eliminadas, só desactivadas.
+model AdminUser {
+  id                  String      @id @default(uuid()) @db.Uuid
+  fullName            String      @map("full_name") @db.VarChar(150)
+  email               String      @unique @db.VarChar(254)
+  phone               String?     @db.VarChar(20)
+  role                AdminRole
+  status              AdminStatus @default(ACTIVE)
+  /// Ficha de associado ligada (RN-11: não trata os seus próprios pagamentos).
+  memberId            String?     @unique @map("member_id") @db.Uuid
+  member              Member?     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  /// SHA-256 do token do convite de activação (o token nunca é guardado).
+  invitationTokenHash String?     @map("invitation_token_hash") @db.Char(64)
+  invitationExpiresAt DateTime?   @map("invitation_expires_at") @db.Timestamptz(3)
+  invitedAt           DateTime    @map("invited_at") @db.Timestamptz(3)
+  activatedAt         DateTime?   @map("activated_at") @db.Timestamptz(3)
+  lastLoginAt         DateTime?   @map("last_login_at") @db.Timestamptz(3)
+  twoFactorEnabled    Boolean     @default(false) @map("two_factor_enabled")
+  /// UC-A03 — sessões emitidas antes deste instante deixam de ser aceites.
+  sessionsRevokedAt   DateTime?   @map("sessions_revoked_at") @db.Timestamptz(3)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([role, status])
+  @@map("admin_users")
+}
