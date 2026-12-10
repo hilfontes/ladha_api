@@ -69,6 +69,10 @@ export type AdminLoginResult =
       secret: string;
     };
 
+export type AdminAttempt =
+  | { kind: 'match'; result: AdminLoginResult }
+  | { kind: 'nomatch'; candidate: AuthAdminRecord | null };
+
 @Injectable()
 export class AdminAuthUseCases {
   private readonly logger = new Logger(AdminAuthUseCases.name);
@@ -86,48 +90,79 @@ export class AdminAuthUseCases {
 
   // ─── Login (UC-A01 passos 1–4, UC-A04) ──────────────────────────────────
 
+  /** Login só de administrador (POST /auth/admin/login). */
   async login(
     email: string,
     password: string,
     meta: RequestMeta,
   ): Promise<AdminLoginResult> {
-    const now = this.clock.now();
-    const admin = await this.admins.findByEmail(email.trim());
-
-    if (!admin || !admin.passwordHash || !admin.activatedAt) {
+    const attempt = await this.attempt(email, password, meta);
+    if (attempt.kind === 'match') return attempt.result;
+    if (!attempt.candidate) {
       await this.hasher.burnTime(password);
-      await this.record(
-        'ADMIN_LOGIN_FAILED',
-        admin?.id ?? null,
-        meta,
-        'FAILED',
-        {
-          email: email.trim().toLowerCase(),
-          reason: admin ? 'NOT_ACTIVATED' : 'UNKNOWN_EMAIL',
-        },
-      );
-      throw new AdminInvalidCredentialsError();
+      await this.record('ADMIN_LOGIN_FAILED', null, meta, 'FAILED', {
+        email: email.trim().toLowerCase(),
+        reason: 'UNKNOWN_EMAIL',
+      });
+    }
+    await this.recordFailure(attempt.candidate, meta);
+    throw new AdminInvalidCredentialsError();
+  }
+
+  /**
+   * Verifica email + password SEM registar falhas (o login unificado decide
+   * depois se a tentativa era para esta conta ou para a de associado).
+   * Com a password certa, aplica o estado da conta e devolve o passo seguinte.
+   */
+  async attempt(
+    email: string,
+    password: string,
+    meta: RequestMeta,
+  ): Promise<AdminAttempt> {
+    const admin = await this.admins.findByEmail(email.trim());
+    if (!admin || !admin.passwordHash || !admin.activatedAt) {
+      return { kind: 'nomatch', candidate: null };
+    }
+    if (!(await this.hasher.verify(password, admin.passwordHash))) {
+      return { kind: 'nomatch', candidate: admin };
     }
     if (admin.status === 'BLOCKED') {
-      await this.hasher.burnTime(password);
       await this.record('ADMIN_LOGIN_FAILED', admin.id, meta, 'FAILED', {
         reason: 'BLOCKED',
       });
       throw new AdminAccountBlockedError();
     }
-
-    if (!(await this.hasher.verify(password, admin.passwordHash))) {
-      await this.registerPasswordFailure(admin, now, meta);
-      throw new AdminInvalidCredentialsError();
-    }
-
     if (admin.status === 'DISABLED') {
       await this.record('ADMIN_LOGIN_FAILED', admin.id, meta, 'FAILED', {
         reason: 'DISABLED',
       });
       throw new AdminAccountDisabledError();
     }
+    return { kind: 'match', result: await this.afterPassword(admin, meta) };
+  }
 
+  /** UC-A04 — password errada numa conta de administrador existente. */
+  async recordFailure(
+    candidate: AuthAdminRecord | null,
+    meta: RequestMeta,
+  ): Promise<void> {
+    if (!candidate) return;
+    if (candidate.status === 'BLOCKED') {
+      // Já bloqueada: regista a tentativa mas não volta a contar.
+      await this.record('ADMIN_LOGIN_FAILED', candidate.id, meta, 'FAILED', {
+        reason: 'BLOCKED',
+      });
+      return;
+    }
+    await this.registerPasswordFailure(candidate, this.clock.now(), meta);
+  }
+
+  /** Password certa: 2FA (com onboarding) ou sessão. */
+  private async afterPassword(
+    admin: AuthAdminRecord,
+    meta: RequestMeta,
+  ): Promise<AdminLoginResult> {
+    const now = this.clock.now();
     await this.admins.update(admin.id, {
       failedLoginAttempts: 0,
       lastFailedLoginAt: null,

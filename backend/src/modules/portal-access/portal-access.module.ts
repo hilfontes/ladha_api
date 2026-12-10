@@ -19,6 +19,6 @@ import { PortalMemberGuard } from './presentation/portal-member.guard';
     MemberSessionTokens,
     PortalMemberGuard,
   ],
-  exports: [MemberSessionTokens, PortalMemberGuard],
+  exports: [MemberSessionTokens, PortalMemberGuard, PortalAccessUseCases],
 })
 export class PortalAccessModule {}

@@ -31,6 +31,7 @@ import {
 } from '../domain/portal-access.errors';
 import {
   type AccessMember,
+  type AccountWithMember,
   type MemberAccountRecord,
   MemberAccountRepository,
 } from '../infrastructure/member-account.prisma-repository';
@@ -83,6 +84,10 @@ export interface ActivationInfo {
   expiresAt: string;
   terms: { version: number; title: string; content: string } | null;
 }
+
+export type MemberAttempt =
+  | { kind: 'match'; session: MemberSession }
+  | { kind: 'nomatch'; candidate: AccountWithMember | null };
 
 export interface MemberSession {
   accessToken: string;
@@ -292,21 +297,41 @@ export class PortalAccessUseCases {
   }
 
   /** Login do associado (UC-A01): email ou Nº de associado + password. */
+  /** Login só de associado (POST /portal-auth/login). */
   async login(
     identifier: string,
     password: string,
     meta: RequestMeta,
   ): Promise<MemberSession> {
+    const attempt = await this.attempt(identifier, password, meta);
+    if (attempt.kind === 'match') return attempt.session;
+    if (!attempt.candidate) {
+      await this.hasher.burnTime(password);
+      await this.recordLogin('FAILED', null, meta, {
+        reason: 'UNKNOWN_OR_INACTIVE_ACCOUNT',
+      });
+    }
+    await this.recordFailure(attempt.candidate, meta);
+    throw new InvalidCredentialsError();
+  }
+
+  /**
+   * Verifica a password SEM registar falhas (ver login unificado). Com a
+   * password certa aplica o bloqueio temporário e o estado da ficha.
+   */
+  async attempt(
+    identifier: string,
+    password: string,
+    meta: RequestMeta,
+  ): Promise<MemberAttempt> {
     const now = this.clock.now();
     const parsed = parseIdentifier(identifier);
     const account = parsed ? await this.accounts.findForLogin(parsed) : null;
-
     if (!account || account.status !== 'ACTIVE' || !account.passwordHash) {
-      await this.hasher.burnTime(password);
-      await this.recordLogin('FAILED', account?.memberId ?? null, meta, {
-        reason: 'UNKNOWN_OR_INACTIVE_ACCOUNT',
-      });
-      throw new InvalidCredentialsError();
+      return { kind: 'nomatch', candidate: null };
+    }
+    if (!(await this.hasher.verify(password, account.passwordHash))) {
+      return { kind: 'nomatch', candidate: account };
     }
     if (account.lockedUntil && account.lockedUntil > now) {
       await this.recordLogin('FAILED', account.memberId, meta, {
@@ -314,24 +339,42 @@ export class PortalAccessUseCases {
       });
       throw new AccountLockedError(account.lockedUntil);
     }
+    return { kind: 'match', session: await this.openSession(account, meta) };
+  }
 
-    if (!(await this.hasher.verify(password, account.passwordHash))) {
-      const attempts = account.failedLoginAttempts + 1;
-      const lock = attempts >= MAX_FAILED_ATTEMPTS;
-      const lockedUntil = new Date(now.getTime() + LOCK_MINUTES * 60_000);
-      await this.accounts.update(account.id, {
-        failedLoginAttempts: lock ? 0 : attempts,
-        lockedUntil: lock ? lockedUntil : account.lockedUntil,
-      });
+  /** UC-A01 critério 3 — password errada numa conta de associado existente. */
+  async recordFailure(
+    account: AccountWithMember | null,
+    meta: RequestMeta,
+  ): Promise<void> {
+    if (!account) return;
+    const now = this.clock.now();
+    if (account.lockedUntil && account.lockedUntil > now) {
       await this.recordLogin('FAILED', account.memberId, meta, {
-        reason: 'WRONG_PASSWORD',
-        attempts,
-        locked: lock,
+        reason: 'LOCKED',
       });
-      if (lock) throw new AccountLockedError(lockedUntil);
-      throw new InvalidCredentialsError();
+      return;
     }
+    const attempts = account.failedLoginAttempts + 1;
+    const lock = attempts >= MAX_FAILED_ATTEMPTS;
+    const lockedUntil = new Date(now.getTime() + LOCK_MINUTES * 60_000);
+    await this.accounts.update(account.id, {
+      failedLoginAttempts: lock ? 0 : attempts,
+      lockedUntil: lock ? lockedUntil : account.lockedUntil,
+    });
+    await this.recordLogin('FAILED', account.memberId, meta, {
+      reason: 'WRONG_PASSWORD',
+      attempts,
+      locked: lock,
+    });
+    if (lock) throw new AccountLockedError(lockedUntil);
+  }
 
+  private async openSession(
+    account: AccountWithMember,
+    meta: RequestMeta,
+  ): Promise<MemberSession> {
+    const now = this.clock.now();
     if (account.member.status === 'INACTIVE') {
       await this.recordLogin('FAILED', account.memberId, meta, {
         reason: 'MEMBER_INACTIVE',
