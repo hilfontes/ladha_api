@@ -1,11 +1,16 @@
 import { DomainValidationError } from '@/shared/domain/errors/domain.error';
-import { defaultSettings } from '@/shared/domain/settings';
+import {
+  DEFAULT_SITE_CONTENT,
+  defaultSettings,
+  mergeSiteContent,
+} from '@/shared/domain/settings';
 import { YearMonth } from '@/shared/domain/value-objects/year-month.vo';
 import {
   isValidAngolanIban,
   validateBankAccount,
   validateBillingConfig,
   validateFeeTable,
+  validateSiteContent,
 } from './settings-rules';
 
 const errorsOf = (fn: () => unknown): Record<string, string[]> => {
@@ -121,5 +126,67 @@ describe('Parâmetros de cobrança (UC-06)', () => {
       'dueDay',
       'paymentInstructions',
     ]);
+  });
+});
+
+describe('validateSiteContent (UC-19 — site público)', () => {
+  const site = () => structuredClone(DEFAULT_SITE_CONTENT);
+
+  it('aceita os textos de origem sem os alterar', () => {
+    expect(validateSiteContent(site())).toEqual(DEFAULT_SITE_CONTENT);
+  });
+
+  it('permite mudar o nome do menu e os títulos, e esconder secções', () => {
+    const input = site();
+    input.pillars.menuLabel = '  Missão   e Visão ';
+    input.pillars.items[0] = { title: 'A nossa missão', text: 'Cuidar.' };
+    input.contacts.visible = false;
+    const result = validateSiteContent(input);
+    expect(result.pillars.menuLabel).toBe('Missão e Visão');
+    expect(result.pillars.items[0].title).toBe('A nossa missão');
+    expect(result.contacts.visible).toBe(false);
+  });
+
+  it('mantém os parágrafos e descarta campos desconhecidos', () => {
+    const input = site() as unknown as Record<string, Record<string, unknown>>;
+    input.about.body = 'Primeiro\r\n  parágrafo.\r\n\r\n\r\nSegundo.';
+    input.about.extra = '<script>';
+    const result = validateSiteContent(input);
+    expect(result.about.body).toBe('Primeiro parágrafo.\n\nSegundo.');
+    expect(result.about).not.toHaveProperty('extra');
+  });
+
+  it('devolve os erros por caminho (nome do menu, blocos)', () => {
+    const input = site();
+    input.about.menuLabel = ' ';
+    input.pillars.items[1].text = '';
+    input.actions.items = [];
+    expect(
+      Object.keys(errorsOf(() => validateSiteContent(input))).sort(),
+    ).toEqual(['about.menuLabel', 'actions.items', 'pillars.items.1.text']);
+  });
+
+  it('limita o número de blocos a 6', () => {
+    const input = site();
+    input.pillars.items = Array.from({ length: 7 }, () => ({
+      title: 'T',
+      text: 'X',
+    }));
+    expect(errorsOf(() => validateSiteContent(input))).toHaveProperty([
+      'pillars.items',
+    ]);
+  });
+});
+
+describe('mergeSiteContent', () => {
+  it('completa com os textos de origem os campos que não foram gravados', () => {
+    const merged = mergeSiteContent({
+      tagline: 'Outra',
+      pillars: { menuLabel: 'Valores' },
+    });
+    expect(merged.tagline).toBe('Outra');
+    expect(merged.pillars.menuLabel).toBe('Valores');
+    expect(merged.pillars.items).toEqual(DEFAULT_SITE_CONTENT.pillars.items);
+    expect(merged.hero).toEqual(DEFAULT_SITE_CONTENT.hero);
   });
 });

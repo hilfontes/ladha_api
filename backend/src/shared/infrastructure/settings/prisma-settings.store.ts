@@ -16,15 +16,17 @@ import { ISettingsStore } from '@/shared/application/ports/settings-store.port';
 import {
   BillingConfig,
   defaultSettings,
+  mergeSiteContent,
   OrganizationProfile,
   SettingsKey,
   SettingsValues,
+  SiteContent,
   SystemParameters,
 } from '@/shared/domain/settings';
 import { PrismaService } from '../database/prisma.service';
 import { applyOrganizationProfile } from '../documents/document-helpers';
 
-const KEYS: SettingsKey[] = ['billing', 'organization', 'system'];
+const KEYS: SettingsKey[] = ['billing', 'organization', 'system', 'site'];
 /** Outras instâncias da API vêem as alterações em, no máximo, 30 s. */
 const RELOAD_MS = 30_000;
 
@@ -85,6 +87,10 @@ export class PrismaSettingsStore
     return this.values.system;
   }
 
+  site(): SiteContent {
+    return this.values.site;
+  }
+
   updatedInfo(key: SettingsKey): { at: Date; by: string } | null {
     return this.info.get(key) ?? null;
   }
@@ -113,10 +119,10 @@ export class PrismaSettingsStore
     for (const row of rows) {
       const key = row.key as SettingsKey;
       // Campos novos (versões futuras) ficam com o valor por omissão.
-      (next as unknown as Record<string, unknown>)[key] = {
-        ...this.defaults[key],
-        ...(row.value as object),
-      };
+      (next as unknown as Record<string, unknown>)[key] =
+        key === 'site'
+          ? mergeSiteContent(row.value)
+          : { ...this.defaults[key], ...(row.value as object) };
       this.info.set(key, { at: row.updatedAt, by: row.updatedByName });
     }
     this.values = next;

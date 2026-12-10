@@ -46,6 +46,7 @@ import {
   validateBillingConfig,
   validateFeeTable,
   validateOrganization,
+  validateSiteContent,
   validateSystemParameters,
   validateTerms,
 } from '../domain/settings-rules';
@@ -60,6 +61,7 @@ import {
   MunicipalityDto,
   OrganizationDto,
   PublishTermsDto,
+  SiteContentDto,
   SystemParametersDto,
 } from './dtos/settings-input.dto';
 
@@ -403,6 +405,40 @@ export class OrganizationUseCases extends SettingsCommand {
     if (!logo || !file) throw new EntityNotFoundError('Logo', 'organization');
     return { content: file.content, contentType: logo.contentType };
   }
+}
+
+// ─── UC-19 — Textos do site público ─────────────────────────────────────────
+
+@Injectable()
+export class SiteContentUseCases extends SettingsCommand {
+  get() {
+    return { ...this.store.site(), updated: this.updated('site') };
+  }
+
+  async update(dto: SiteContentDto, meta: RequestMeta) {
+    const before = this.store.site();
+    const next = validateSiteContent(dto);
+    const changes = diffSite(before, next);
+    if (changes.length > 0) {
+      await this.store.save('site', next, meta.actorName);
+      await this.record('SITE_CONTENT_UPDATED', 'site', meta, { changes });
+    }
+    return this.get();
+  }
+}
+
+/** Alterações campo a campo (ex.: `pillars.title`), para a auditoria. */
+function diffSite(before: object, after: object) {
+  const b = before as Record<string, unknown>;
+  const a = after as Record<string, unknown>;
+  return Object.keys(a).flatMap((key) =>
+    typeof a[key] === 'object' && a[key] !== null
+      ? diffObjects((b[key] as object | undefined) ?? {}, a[key]).map((c) => ({
+          ...c,
+          field: `${key}.${c.field}`,
+        }))
+      : diffObjects({ [key]: b[key] }, { [key]: a[key] }),
+  );
 }
 
 // ─── UC-19 — Parâmetros do sistema ──────────────────────────────────────────

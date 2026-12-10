@@ -26,12 +26,14 @@ import {
   MunicipalityDto,
   OrganizationDto,
   PublishTermsDto,
+  SiteContentDto,
   SystemParametersDto,
 } from '../application/dtos/settings-input.dto';
 import {
   BillingSettingsUseCases,
   OrganizationUseCases,
   ReferenceTablesUseCases,
+  SiteContentUseCases,
   SystemParametersUseCases,
   TermsUseCases,
 } from '../application/settings.use-cases';
@@ -56,6 +58,7 @@ export class SettingsController {
     private readonly system: SystemParametersUseCases,
     private readonly terms: TermsUseCases,
     private readonly reference: ReferenceTablesUseCases,
+    private readonly site: SiteContentUseCases,
   ) {}
 
   // ─── UC-06 — Jóia e Quotas (ECR-08) ──────────────────────────────────
@@ -180,6 +183,24 @@ export class SettingsController {
   @Delete('organization/logo')
   removeLogo(@ReqMeta() meta: RequestMeta) {
     return this.organization.setLogo(null, meta);
+  }
+
+  // ─── UC-19 — Textos do site público (ECR-33) ─────────────────────────
+
+  @Public()
+  @Get('site')
+  @ApiOperation({ summary: 'UC-19 — textos e menu do site público' })
+  getSite() {
+    return this.site.get();
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Put('site')
+  @ApiOperation({
+    summary: 'UC-19 — alterar os textos e os nomes do menu do site público',
+  })
+  updateSite(@Body() dto: SiteContentDto, @ReqMeta() meta: RequestMeta) {
+    return this.site.update(dto, meta);
   }
 
   // ─── UC-19 — Parâmetros do sistema (ECR-35) ──────────────────────────

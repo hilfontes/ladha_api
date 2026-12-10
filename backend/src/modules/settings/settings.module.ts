@@ -4,6 +4,7 @@ import {
   BillingSettingsUseCases,
   OrganizationUseCases,
   ReferenceTablesUseCases,
+  SiteContentUseCases,
   SystemParametersUseCases,
   TermsUseCases,
 } from './application/settings.use-cases';
@@ -20,6 +21,7 @@ import { SettingsController } from './presentation/settings.controller';
     SystemParametersUseCases,
     TermsUseCases,
     ReferenceTablesUseCases,
+    SiteContentUseCases,
     SettingsAdminRepository,
   ],
 })

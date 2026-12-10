@@ -7,6 +7,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -217,4 +218,35 @@ export class MunicipalityDto {
   @IsString()
   @MaxLength(100)
   name!: string;
+}
+
+/**
+ * ECR-33 — textos do site público. A estrutura de cada secção é validada no
+ * domínio (`validateSiteContent`), que só aceita os campos conhecidos.
+ */
+export class SiteContentDto {
+  @ApiProperty({ example: 'Diagnosticar é cuidar!' })
+  @IsString()
+  @MaxLength(200)
+  tagline!: string;
+
+  @ApiProperty({ description: 'title, text, primaryButton, secondaryButton' })
+  @IsObject()
+  hero!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Quem somos (menu, título, textos, citação)' })
+  @IsObject()
+  about!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Missão, visão e valores (1 a 6 blocos)' })
+  @IsObject()
+  pillars!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'O que fazemos (1 a 6 blocos + convite)' })
+  @IsObject()
+  actions!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Contactos (menu, título, texto)' })
+  @IsObject()
+  contacts!: Record<string, unknown>;
 }

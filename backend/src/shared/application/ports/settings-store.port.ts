@@ -3,6 +3,7 @@ import {
   OrganizationProfile,
   SettingsKey,
   SettingsValues,
+  SiteContent,
   SystemParameters,
 } from '@/shared/domain/settings';
 
@@ -15,6 +16,7 @@ export interface ISettingsStore {
   billing(): BillingConfig;
   organization(): OrganizationProfile;
   system(): SystemParameters;
+  site(): SiteContent;
   /** Data e autor da última alteração de cada chave (null = valores por omissão). */
   updatedInfo(key: SettingsKey): { at: Date; by: string } | null;
   save<K extends SettingsKey>(

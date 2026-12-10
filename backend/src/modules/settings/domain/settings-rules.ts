@@ -8,6 +8,10 @@ import {
   MethodCode,
   OrganizationProfile,
   PeriodicityCode,
+  SITE_MAX_CARDS,
+  SiteCard,
+  SiteContent,
+  SiteSection,
   SystemParameters,
 } from '@/shared/domain/settings';
 
@@ -362,4 +366,184 @@ export function diffObjects(
       before: b[field] ?? null,
       after: a[field] ?? null,
     }));
+}
+
+// ─── UC-19 — Textos do site público ─────────────────────────────────────────
+
+/** Texto de uma linha: espaços normalizados. */
+const line = (value: unknown): string =>
+  typeof value === 'string' ? (cleanText(value) ?? '') : '';
+
+/** Texto longo: mantém as quebras de linha (parágrafos), sem espaços a mais. */
+const paragraphs = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+        .replace(/\r\n?/g, '\n')
+        .split(/\n\s*\n/)
+        .map((p) => p.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .join('\n\n')
+    : '';
+
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/**
+ * Valida e normaliza os textos do site. Só os campos conhecidos passam; os
+ * erros vêm por caminho (ex.: `pillars.items.0.title`) para o formulário.
+ */
+export function validateSiteContent(input: unknown): SiteContent {
+  const errors = new FieldErrorCollector();
+  const raw = record(input);
+
+  const text = (
+    path: string,
+    value: unknown,
+    max: number,
+    label: string,
+    opts: { min?: number; multiline?: boolean } = {},
+  ): string => {
+    const v = opts.multiline ? paragraphs(value) : line(value);
+    const min = opts.min ?? 1;
+    errors.check(
+      v.length >= min && v.length <= max,
+      path,
+      min > 0
+        ? `Indique ${label} (até ${max} caracteres).`
+        : `${label[0].toUpperCase()}${label.slice(1)} tem no máximo ${max} caracteres.`,
+    );
+    return v;
+  };
+
+  const section = (
+    key: string,
+  ): SiteSection & { raw: Record<string, unknown> } => {
+    const s = record(raw[key]);
+    return {
+      raw: s,
+      visible: s.visible !== false,
+      menuLabel: text(`${key}.menuLabel`, s.menuLabel, 30, 'o nome no menu'),
+      eyebrow: text(`${key}.eyebrow`, s.eyebrow, 60, 'a etiqueta', { min: 0 }),
+      title: text(`${key}.title`, s.title, 120, 'o título'),
+    };
+  };
+
+  const cards = (key: string, items: unknown): SiteCard[] => {
+    const list = Array.isArray(items) ? items : [];
+    errors.check(
+      list.length >= 1 && list.length <= SITE_MAX_CARDS,
+      `${key}.items`,
+      `Indique entre 1 e ${SITE_MAX_CARDS} blocos.`,
+    );
+    return list.slice(0, SITE_MAX_CARDS).map((item, i) => {
+      const c = record(item);
+      return {
+        title: text(`${key}.items.${i}.title`, c.title, 60, 'o título'),
+        text: text(`${key}.items.${i}.text`, c.text, 600, 'o texto', {
+          multiline: true,
+        }),
+      };
+    });
+  };
+
+  const strip = <T extends { raw: unknown }>({ raw: _raw, ...rest }: T) => rest;
+
+  const hero = record(raw.hero);
+  const about = section('about');
+  const pillars = section('pillars');
+  const actions = section('actions');
+  const contacts = section('contacts');
+
+  const result: SiteContent = {
+    tagline: text('tagline', raw.tagline, 80, 'a frase de destaque'),
+    hero: {
+      title: text('hero.title', hero.title, 150, 'o título principal'),
+      text: text('hero.text', hero.text, 400, 'o texto de apresentação', {
+        multiline: true,
+      }),
+      primaryButton: text(
+        'hero.primaryButton',
+        hero.primaryButton,
+        40,
+        'o texto do botão',
+      ),
+      secondaryButton: text(
+        'hero.secondaryButton',
+        hero.secondaryButton,
+        40,
+        'o texto do botão',
+      ),
+    },
+    about: {
+      ...strip(about),
+      lead: text('about.lead', about.raw.lead, 600, 'o texto de abertura', {
+        multiline: true,
+      }),
+      body: text('about.body', about.raw.body, 3000, 'o texto', {
+        min: 0,
+        multiline: true,
+      }),
+      quote: text('about.quote', about.raw.quote, 300, 'a citação', { min: 0 }),
+      quoteCaption: text(
+        'about.quoteCaption',
+        about.raw.quoteCaption,
+        150,
+        'a legenda da citação',
+        {
+          min: 0,
+        },
+      ),
+    },
+    pillars: { ...strip(pillars), items: cards('pillars', pillars.raw.items) },
+    actions: {
+      ...strip(actions),
+      items: cards('actions', actions.raw.items),
+      ctaTitle: text(
+        'actions.ctaTitle',
+        actions.raw.ctaTitle,
+        80,
+        'o título do convite',
+        {
+          min: 0,
+        },
+      ),
+      ctaText: text(
+        'actions.ctaText',
+        actions.raw.ctaText,
+        300,
+        'o texto do convite',
+        {
+          min: 0,
+          multiline: true,
+        },
+      ),
+      ctaButton: text(
+        'actions.ctaButton',
+        actions.raw.ctaButton,
+        40,
+        'o texto do botão',
+        {
+          min: 0,
+        },
+      ),
+    },
+    contacts: {
+      ...strip(contacts),
+      text: text('contacts.text', contacts.raw.text, 400, 'o texto', {
+        min: 0,
+        multiline: true,
+      }),
+    },
+  };
+
+  // Sem botão: o convite "Junte-se" aparece sem botão; com botão é preciso título.
+  errors.check(
+    result.actions.ctaTitle !== '' || result.actions.ctaButton === '',
+    'actions.ctaTitle',
+    'Indique o título do convite (ou apague também o texto do botão).',
+  );
+  errors.throwIfAny();
+  return result;
 }

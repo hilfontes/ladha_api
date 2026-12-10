@@ -3,7 +3,7 @@
  * (`system_settings`), validadas pelo módulo `settings` antes de gravar.
  */
 
-export type SettingsKey = 'billing' | 'organization' | 'system';
+export type SettingsKey = 'billing' | 'organization' | 'system' | 'site';
 
 export type PeriodicityCode = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL';
 export type MethodCode =
@@ -60,10 +60,159 @@ export interface SystemParameters {
   maxProofMb: number;
 }
 
+/** Secção da página inicial: nome no menu do topo, etiqueta e título. */
+export interface SiteSection {
+  /** Mostrar a secção na página e no menu. */
+  visible: boolean;
+  /** Nome do item no menu do topo. */
+  menuLabel: string;
+  /** Etiqueta pequena por cima do título. */
+  eyebrow: string;
+  title: string;
+}
+
+export interface SiteCard {
+  title: string;
+  text: string;
+}
+
+export const SITE_SECTIONS = [
+  'about',
+  'pillars',
+  'actions',
+  'contacts',
+] as const;
+export type SiteSectionKey = (typeof SITE_SECTIONS)[number];
+export const SITE_MAX_CARDS = 6;
+
+/** UC-19 — textos do site público (página inicial e página de entrada). */
+export interface SiteContent {
+  /** Frase de destaque ("Diagnosticar é cuidar!"). */
+  tagline: string;
+  hero: {
+    /** Palavras entre *asteriscos* ficam realçadas na cor da LADHA. */
+    title: string;
+    text: string;
+    primaryButton: string;
+    secondaryButton: string;
+  };
+  about: SiteSection & {
+    lead: string;
+    /** Parágrafos separados por uma linha em branco. */
+    body: string;
+    quote: string;
+    quoteCaption: string;
+  };
+  pillars: SiteSection & { items: SiteCard[] };
+  actions: SiteSection & {
+    items: SiteCard[];
+    ctaTitle: string;
+    ctaText: string;
+    ctaButton: string;
+  };
+  contacts: SiteSection & { text: string };
+}
+
 export interface SettingsValues {
   billing: BillingConfig;
   organization: OrganizationProfile;
   system: SystemParameters;
+  site: SiteContent;
+}
+
+/** Textos de origem do site (provisórios, a validar pela Direcção). */
+export const DEFAULT_SITE_CONTENT: SiteContent = {
+  tagline: 'Diagnosticar é cuidar!',
+  hero: {
+    title: 'Liga dos Amigos de Doentes *Hematológicos* de Angola',
+    text: 'Apoiamos as pessoas com doenças do sangue e as suas famílias, e trabalhamos com os profissionais de saúde por um diagnóstico mais precoce em todo o país.',
+    primaryButton: 'Conheça a LADHA',
+    secondaryButton: 'Área reservada',
+  },
+  about: {
+    visible: true,
+    menuLabel: 'Quem somos',
+    eyebrow: 'A associação',
+    title: 'Quem somos',
+    lead: 'A LADHA — Liga dos Amigos de Doentes Hematológicos de Angola — é uma associação sem fins lucrativos que reúne doentes, familiares, profissionais de saúde e amigos em torno de uma causa comum: melhorar a vida das pessoas com doenças do sangue em Angola.',
+    body: 'Com sede no Hospital Pediátrico David Bernardino, em Luanda, acompanhamos crianças e adultos com hemofilia, outras coagulopatias, anemias e demais doenças hematológicas, e apoiamos as suas famílias ao longo do tratamento.\n\nPromovemos formação para profissionais de saúde, palestras para a comunidade e acções de sensibilização em todo o país, porque um diagnóstico precoce muda o curso da doença.',
+    quote:
+      'Um diagnóstico precoce muda o curso da doença. Por isso, diagnosticar é cuidar.',
+    quoteCaption:
+      'LADHA · Sede no Hospital Pediátrico David Bernardino, Luanda',
+  },
+  pillars: {
+    visible: true,
+    menuLabel: 'Missão',
+    eyebrow: 'O que nos move',
+    title: 'Missão, visão e valores',
+    items: [
+      {
+        title: 'Missão',
+        text: 'Apoiar os doentes hematológicos e as suas famílias, promovendo o diagnóstico precoce, o acesso ao tratamento e a defesa dos seus direitos.',
+      },
+      {
+        title: 'Visão',
+        text: 'Uma Angola onde todas as pessoas com doenças do sangue são diagnosticadas a tempo e vivem com dignidade e qualidade de vida.',
+      },
+      {
+        title: 'Valores',
+        text: 'Solidariedade, humanização do cuidado, rigor científico, transparência e trabalho em rede com hospitais, profissionais e comunidade.',
+      },
+    ],
+  },
+  actions: {
+    visible: true,
+    menuLabel: 'O que fazemos',
+    eyebrow: 'Actividades',
+    title: 'O que fazemos',
+    items: [
+      {
+        title: 'Formação',
+        text: 'Seminários e cursos para médicos, enfermeiros e técnicos de laboratório sobre diagnóstico e manejo das doenças do sangue.',
+      },
+      {
+        title: 'Sensibilização',
+        text: 'Palestras abertas e campanhas para ajudar a reconhecer os sinais de alerta e procurar ajuda a tempo.',
+      },
+      {
+        title: 'Apoio às famílias',
+        text: 'Acompanhamento, orientação e encaminhamento de doentes e familiares durante o tratamento.',
+      },
+    ],
+    ctaTitle: 'Junte-se à LADHA',
+    ctaText:
+      'Torne-se associado e ajude-nos a chegar a mais doentes e famílias.',
+    ctaButton: 'Fale connosco',
+  },
+  contacts: {
+    visible: true,
+    menuLabel: 'Contactos',
+    eyebrow: 'Fale connosco',
+    title: 'Contactos',
+    text: 'Para se tornar associado, pedir apoio ou saber mais sobre as nossas actividades, visite-nos ou contacte-nos.',
+  },
+};
+
+/**
+ * Junta o que está gravado com os valores de origem, secção a secção: campos
+ * acrescentados em versões futuras ficam com o texto de origem.
+ */
+export function mergeSiteContent(stored: unknown): SiteContent {
+  const base = structuredClone(DEFAULT_SITE_CONTENT);
+  if (!stored || typeof stored !== 'object') return base;
+  const raw = stored as Record<string, unknown>;
+  const out = base as unknown as Record<string, unknown>;
+  for (const key of Object.keys(base) as Array<keyof SiteContent>) {
+    const value = raw[key];
+    if (value === undefined || value === null) continue;
+    const current = out[key];
+    out[key] =
+      typeof current === 'object' && typeof value === 'object'
+        ? { ...(current as object), ...value }
+        : value;
+  }
+  return base;
 }
 
 export const DEFAULT_PAYMENT_INSTRUCTIONS =
@@ -133,6 +282,7 @@ export function defaultSettings(env: {
       sessionTimeoutMinutes: 30,
       maxProofMb: 5,
     },
+    site: structuredClone(DEFAULT_SITE_CONTENT),
   };
 }
 
