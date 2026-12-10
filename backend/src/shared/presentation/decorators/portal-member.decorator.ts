@@ -3,27 +3,28 @@ import {
   ExecutionContext,
   UnauthorizedException,
 } from '@nestjs/common';
-import { isUUID } from 'class-validator';
 import type { Request } from 'express';
 
 /**
- * Identidade PROVISÓRIA do associado no portal, enquanto não existe sessão:
- * o frontend envia o id da ficha neste cabeçalho (modo de demonstração).
- * Desligado em produção.
- * TODO(UC-A01/UC-04): obter o associado da sessão (JWT) e remover o cabeçalho.
+ * Cabeçalho do modo de DEMONSTRAÇÃO do portal (só fora de produção): o
+ * frontend envia o id da ficha escolhida. Ver PortalMemberGuard.
  */
 export const PORTAL_MEMBER_HEADER = 'x-ladha-member-id';
 
+/** Onde o PortalMemberGuard deixa o id do associado autenticado. */
+export const PORTAL_MEMBER_REQUEST_KEY = 'portalMemberId';
+
+/**
+ * Id da ficha do associado com sessão no portal (UC-04/UC-A01).
+ * Exige o PortalMemberGuard no controlador.
+ */
 export const PortalMemberId = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): string => {
-    if (process.env.NODE_ENV === 'production') {
-      throw new UnauthorizedException(
-        'O portal do associado precisa de autenticação (UC-A01).',
-      );
-    }
-    const request = ctx.switchToHttp().getRequest<Request>();
-    const id = request.get(PORTAL_MEMBER_HEADER);
-    if (!id || !isUUID(id, '4')) {
+    const request = ctx
+      .switchToHttp()
+      .getRequest<Request & Record<string, unknown>>();
+    const id = request[PORTAL_MEMBER_REQUEST_KEY];
+    if (typeof id !== 'string') {
       throw new UnauthorizedException('Sessão do associado em falta.');
     }
     return id;

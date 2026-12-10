@@ -1,3 +1,4 @@
+import { PortalMemberGuard } from '@/modules/portal-access/presentation/portal-member.guard';
 import {
   Body,
   Controller,
@@ -12,6 +13,7 @@ import {
   StreamableFile,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiConsumes,
@@ -70,6 +72,7 @@ const UUID = new ParseUUIDPipe({ version: '4' });
   required: true,
   description: 'Id da ficha do associado (modo de demonstração, sem sessão)',
 })
+@UseGuards(PortalMemberGuard)
 @Controller('portal')
 export class PortalTicketsController {
   constructor(

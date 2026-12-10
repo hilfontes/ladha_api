@@ -111,6 +111,8 @@ model Member {
   payments      Payment[]
   statusChanges MemberStatusChange[]
   adminUser     AdminUser?
+  /// UC-04 — acesso ao portal do associado.
+  account       MemberAccount?
 
   @@index([status])
   @@index([admissionDate])
@@ -587,4 +589,49 @@ model AdminUser {
 
   @@index([role, status])
   @@map("admin_users")
+}
+
+/// UC-04 — estado do acesso do associado ao portal.
+enum MemberAccountStatus {
+  /// Convite enviado, à espera que o associado defina a password.
+  PENDING
+  ACTIVE
+  /// Acesso revogado pelo Administrador (UC-04 A3).
+  REVOKED
+}
+
+/// UC-04 — conta do associado no portal (sempre criada pelo Administrador).
+model MemberAccount {
+  id                  String              @id @default(uuid()) @db.Uuid
+  memberId            String              @unique @map("member_id") @db.Uuid
+  member              Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  status              MemberAccountStatus @default(PENDING)
+  /// Email usado no convite (do associado ou, se menor, do encarregado).
+  email               String              @db.VarChar(254)
+  /// scrypt (ver ScryptPasswordHasher); null até à activação.
+  passwordHash        String?             @map("password_hash") @db.VarChar(255)
+  /// SHA-256 do token de activação (o token nunca é guardado).
+  invitationTokenHash String?             @unique @map("invitation_token_hash") @db.Char(64)
+  invitationExpiresAt DateTime?           @map("invitation_expires_at") @db.Timestamptz(3)
+  invitedAt           DateTime            @map("invited_at") @db.Timestamptz(3)
+  /// UC-04 A2 — limite de convites por dia (dia de Luanda).
+  invitesDay          DateTime?           @map("invites_day") @db.Date
+  invitesToday        Int                 @default(0) @map("invites_today")
+  activatedAt         DateTime?           @map("activated_at") @db.Timestamptz(3)
+  /// UC-04 critério 4 — versão e data de aceitação dos termos.
+  termsVersion        Int?                @map("terms_version")
+  termsAcceptedAt     DateTime?           @map("terms_accepted_at") @db.Timestamptz(3)
+  lastLoginAt         DateTime?           @map("last_login_at") @db.Timestamptz(3)
+  /// UC-A01 critério 3 — 5 falhas seguidas bloqueiam durante 30 minutos.
+  failedLoginAttempts Int                 @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?           @map("locked_until") @db.Timestamptz(3)
+  /// Sessões emitidas antes deste instante deixam de ser aceites.
+  sessionsRevokedAt   DateTime?           @map("sessions_revoked_at") @db.Timestamptz(3)
+  revokedAt           DateTime?           @map("revoked_at") @db.Timestamptz(3)
+  revokeReason        String?             @map("revoke_reason") @db.VarChar(300)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status])
+  @@map("member_accounts")
 }

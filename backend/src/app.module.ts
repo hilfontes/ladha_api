@@ -9,6 +9,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { LocationsModule } from './modules/locations/locations.module';
 import { MembersModule } from './modules/members/members.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { PortalAccessModule } from './modules/portal-access/portal-access.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
@@ -28,6 +29,7 @@ import { SharedModule } from './shared/shared.module';
       serveStaticOptions: { fallthrough: false, index: false },
     }),
     SharedModule,
+    PortalAccessModule,
     LocationsModule,
     MembersModule,
     PaymentsModule,

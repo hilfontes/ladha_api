@@ -26,6 +26,15 @@ export type NotificationEvent =
   | { type: 'RESERVATION_EXPIRED'; paymentId: string }
   | { type: 'PAYMENT_REFUNDED'; paymentId: string }
   | { type: 'PAYMENT_CONVERTED_TO_DONATION'; paymentId: string }
+  // UC-04 — convite de activação do acesso do associado ao portal.
+  | {
+      type: 'MEMBER_PORTAL_INVITED';
+      memberId: string;
+      email: string;
+      /** Contém o token: nunca vai para os logs. */
+      activationUrl: string;
+      expiresAt: string;
+    }
   // UC-19 — convite de activação de um administrador (mecanismo do UC-04).
   | {
       type: 'ADMIN_INVITED';

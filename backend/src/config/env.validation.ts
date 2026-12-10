@@ -21,6 +21,8 @@ export interface EnvironmentVariables {
   TICKETS_AUTO_CONFIRM_FREE: boolean;
   /** UC-15 critério 2 — intervalo do job de expiração (minutos, ≤ 15; 0 = desligado). */
   RESERVATION_EXPIRY_INTERVAL_MINUTES: number;
+  /** UC-04 — segredo HMAC dos tokens de sessão do associado (≥ 32 caracteres). */
+  MEMBER_SESSION_SECRET: string;
 }
 
 export const envValidationSchema = Joi.object<EnvironmentVariables>({
@@ -44,4 +46,13 @@ export const envValidationSchema = Joi.object<EnvironmentVariables>({
     .min(0)
     .max(15)
     .default(5),
+  MEMBER_SESSION_SECRET: Joi.string()
+    .min(32)
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.optional().default(
+        'dev-only-member-session-secret-not-for-production',
+      ),
+    }),
 });

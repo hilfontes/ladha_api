@@ -90,6 +90,7 @@ SQL
     || sudo -u postgres createdb -O ladha ladha
 
   API_KEY=$(openssl rand -hex 32)
+  MEMBER_SECRET=$(openssl rand -hex 32)
   cat > $ENV_FILE <<ENV
 NODE_ENV=production
 PORT=$API_PORT
@@ -108,11 +109,15 @@ TICKETS_AUTO_CONFIRM_FREE=false
 RESERVATION_EXPIRY_INTERVAL_MINUTES=5
 # Chave exigida pelo nginx (cabeçalho x-ladha-api-key); a mesma vai para a Vercel (API_KEY)
 LADHA_API_KEY=$API_KEY
+# UC-04 — segredo dos tokens de sessão do associado (só a API o conhece)
+MEMBER_SESSION_SECRET=$MEMBER_SECRET
 ENV
   chown $APP_USER:$APP_USER $ENV_FILE
   chmod 600 $ENV_FILE
 fi
 API_KEY=$(grep '^LADHA_API_KEY=' $ENV_FILE | cut -d= -f2)
+# Instalações anteriores ao UC-04: acrescenta o segredo em falta.
+grep -q '^MEMBER_SESSION_SECRET=' $ENV_FILE || echo "MEMBER_SESSION_SECRET=$(openssl rand -hex 32)" >> $ENV_FILE
 
 log "Serviço systemd"
 cat > /etc/systemd/system/ladha-api.service <<UNIT
