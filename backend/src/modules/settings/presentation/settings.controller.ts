@@ -35,6 +35,10 @@ import {
   SystemParametersUseCases,
   TermsUseCases,
 } from '../application/settings.use-cases';
+import {
+  Public,
+  Roles,
+} from '@/shared/presentation/decorators/auth.decorators';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
 
@@ -64,6 +68,7 @@ export class SettingsController {
     return this.billing.get();
   }
 
+  @Roles('SUPER_ADMIN')
   @Put('billing')
   @ApiOperation({
     summary:
@@ -73,6 +78,7 @@ export class SettingsController {
     return this.billing.updateConfig(dto, meta);
   }
 
+  @Roles('SUPER_ADMIN')
   @Post('billing/fee-tables/preview')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -82,6 +88,7 @@ export class SettingsController {
     return this.billing.preview(dto);
   }
 
+  @Roles('SUPER_ADMIN')
   @Post('billing/fee-tables')
   @ApiOperation({
     summary:
@@ -91,6 +98,7 @@ export class SettingsController {
     return this.billing.createFeeTable(dto, meta);
   }
 
+  @Roles('SUPER_ADMIN')
   @Delete('billing/fee-tables/:id')
   @ApiOperation({
     summary: 'UC-06 — eliminar uma tabela futura (ainda sem vigência)',
@@ -99,12 +107,14 @@ export class SettingsController {
     return this.billing.deleteFeeTable(id, meta);
   }
 
+  @Roles('SUPER_ADMIN')
   @Post('billing/bank-accounts')
   @ApiOperation({ summary: 'UC-06 — nova conta da LADHA (IBAN validado)' })
   createAccount(@Body() dto: BankAccountDto, @ReqMeta() meta: RequestMeta) {
     return this.billing.saveBankAccount(null, dto, meta);
   }
 
+  @Roles('SUPER_ADMIN')
   @Put('billing/bank-accounts/:id')
   @ApiOperation({
     summary: 'UC-06 — alterar ou desactivar uma conta (nunca se apaga)',
@@ -119,11 +129,13 @@ export class SettingsController {
 
   // ─── UC-19 — Organização (ECR-33) ────────────────────────────────────
 
+  @Public()
   @Get('organization')
   getOrganization() {
     return this.organization.get();
   }
 
+  @Roles('SUPER_ADMIN')
   @Put('organization')
   @ApiOperation({
     summary: 'UC-19 — dados da organização (não alteram recibos já emitidos)',
@@ -145,6 +157,7 @@ export class SettingsController {
     });
   }
 
+  @Roles('SUPER_ADMIN')
   @Post('organization/logo')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
@@ -163,6 +176,7 @@ export class SettingsController {
     return this.organization.setLogo(logo ?? null, meta);
   }
 
+  @Roles('SUPER_ADMIN')
   @Delete('organization/logo')
   removeLogo(@ReqMeta() meta: RequestMeta) {
     return this.organization.setLogo(null, meta);
@@ -175,6 +189,7 @@ export class SettingsController {
     return this.system.get();
   }
 
+  @Roles('SUPER_ADMIN')
   @Put('system')
   @ApiOperation({
     summary:
@@ -191,6 +206,7 @@ export class SettingsController {
     return this.terms.list();
   }
 
+  @Roles('SUPER_ADMIN')
   @Post('terms')
   @ApiOperation({
     summary: 'UC-19 — publicar uma nova versão (as anteriores não mudam)',
@@ -206,11 +222,13 @@ export class SettingsController {
     return this.reference.get();
   }
 
+  @Roles('SUPER_ADMIN')
   @Post('reference/municipalities')
   addMunicipality(@Body() dto: MunicipalityDto, @ReqMeta() meta: RequestMeta) {
     return this.reference.saveMunicipality(null, dto, meta);
   }
 
+  @Roles('SUPER_ADMIN')
   @Put('reference/municipalities/:id')
   renameMunicipality(
     @Param('id', ParseIntPipe) id: number,

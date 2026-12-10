@@ -91,6 +91,7 @@ SQL
 
   API_KEY=$(openssl rand -hex 32)
   MEMBER_SECRET=$(openssl rand -hex 32)
+  ADMIN_SECRET=$(openssl rand -hex 32)
   cat > $ENV_FILE <<ENV
 NODE_ENV=production
 PORT=$API_PORT
@@ -111,6 +112,8 @@ RESERVATION_EXPIRY_INTERVAL_MINUTES=5
 LADHA_API_KEY=$API_KEY
 # UC-04 — segredo dos tokens de sessão do associado (só a API o conhece)
 MEMBER_SESSION_SECRET=$MEMBER_SECRET
+# UC-A01 — segredo das sessões dos administradores e da cifra do 2FA (mudá-lo obriga a refazer o 2FA)
+ADMIN_SESSION_SECRET=$ADMIN_SECRET
 ENV
   chown $APP_USER:$APP_USER $ENV_FILE
   chmod 600 $ENV_FILE
@@ -118,6 +121,7 @@ fi
 API_KEY=$(grep '^LADHA_API_KEY=' $ENV_FILE | cut -d= -f2)
 # Instalações anteriores ao UC-04: acrescenta o segredo em falta.
 grep -q '^MEMBER_SESSION_SECRET=' $ENV_FILE || echo "MEMBER_SESSION_SECRET=$(openssl rand -hex 32)" >> $ENV_FILE
+grep -q '^ADMIN_SESSION_SECRET=' $ENV_FILE || echo "ADMIN_SESSION_SECRET=$(openssl rand -hex 32)" >> $ENV_FILE
 
 log "Serviço systemd"
 cat > /etc/systemd/system/ladha-api.service <<UNIT
@@ -234,3 +238,4 @@ ln -sf $NGINX_SITE /etc/nginx/sites-enabled/ladha-api
 nginx -t && systemctl reload nginx
 
 log "Concluído. API em https://$API_DOMAIN/api/v1"
+echo "Primeiro Super Admin: sudo -u $APP_USER -H bash -c 'cd $APP_DIR && npm run admin:bootstrap -- --name "Nome" --email email@exemplo'"

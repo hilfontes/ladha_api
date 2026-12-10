@@ -1,9 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { EnvironmentVariables } from '@/config/env.validation';
 import { parseIdentifier } from './application/portal-access.use-cases';
-import { passwordPolicyErrors } from './domain/password-policy';
+import { passwordPolicyErrors } from '@/shared/domain/password-policy';
 import { MemberSessionTokens } from './infrastructure/member-session-tokens';
-import { ScryptPasswordHasher } from './infrastructure/scrypt-password-hasher';
+import { ScryptPasswordHasher } from '@/shared/infrastructure/security/scrypt-password-hasher';
 
 const NOW = new Date('2026-12-10T10:00:00Z');
 const MEMBER_ID = '6f1c2b8e-3d4a-4f5b-8c9d-0e1f2a3b4c5d';

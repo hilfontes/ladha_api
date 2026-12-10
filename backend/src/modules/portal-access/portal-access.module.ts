@@ -2,7 +2,6 @@ import { Global, Module } from '@nestjs/common';
 import { PortalAccessUseCases } from './application/portal-access.use-cases';
 import { MemberAccountRepository } from './infrastructure/member-account.prisma-repository';
 import { MemberSessionTokens } from './infrastructure/member-session-tokens';
-import { ScryptPasswordHasher } from './infrastructure/scrypt-password-hasher';
 import { MemberPortalAccessController } from './presentation/member-portal-access.controller';
 import { PortalAuthController } from './presentation/portal-auth.controller';
 import { PortalMemberGuard } from './presentation/portal-member.guard';
@@ -17,7 +16,6 @@ import { PortalMemberGuard } from './presentation/portal-member.guard';
   providers: [
     PortalAccessUseCases,
     MemberAccountRepository,
-    ScryptPasswordHasher,
     MemberSessionTokens,
     PortalMemberGuard,
   ],

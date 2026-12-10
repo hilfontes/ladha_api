@@ -13,10 +13,12 @@ import { LoggingNotifier } from './infrastructure/notifications/logging-notifier
 import { SharpImageProcessor } from './infrastructure/images/sharp-image-processor';
 import { PuppeteerPdfRenderer } from './infrastructure/pdf/puppeteer-pdf-renderer';
 import { PrismaSettingsStore } from './infrastructure/settings/prisma-settings.store';
+import { ScryptPasswordHasher } from './infrastructure/security/scrypt-password-hasher';
 import { LocalFileStorage } from './infrastructure/storage/local-file-storage';
 
 const PROVIDERS = [
   PrismaService,
+  ScryptPasswordHasher,
   { provide: CLOCK, useClass: SystemClock },
   { provide: AUDIT_TRAIL, useClass: PrismaAuditTrail },
   { provide: FILE_STORAGE, useClass: LocalFileStorage },
@@ -31,6 +33,7 @@ const PROVIDERS = [
   providers: PROVIDERS,
   exports: [
     PrismaService,
+    ScryptPasswordHasher,
     CLOCK,
     AUDIT_TRAIL,
     FILE_STORAGE,

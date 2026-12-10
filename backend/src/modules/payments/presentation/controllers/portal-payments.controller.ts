@@ -60,6 +60,7 @@ import {
 } from '../../application/use-cases/submit-payment/submit-payment.use-cases';
 import { multipartBody, PROOF_UPLOAD } from './payments.controller';
 import { pdfResponse } from './receipts.controller';
+import { Public } from '@/shared/presentation/decorators/auth.decorators';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
 
@@ -75,6 +76,7 @@ const UUID = new ParseUUIDPipe({ version: '4' });
   description: 'Id da ficha do associado (modo de demonstração, sem sessão)',
 })
 @UseGuards(PortalMemberGuard)
+@Public()
 @Controller('portal')
 export class PortalPaymentsController {
   constructor(

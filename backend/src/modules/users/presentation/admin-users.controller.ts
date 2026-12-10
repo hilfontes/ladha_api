@@ -10,7 +10,13 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOperation,
+  ApiParam,
+  ApiPropertyOptional,
+  ApiTags,
+} from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 import type { RequestMeta } from '@/shared/application/request-meta';
 import { ReqMeta } from '@/shared/presentation/decorators/request-meta.decorator';
 import {
@@ -21,6 +27,7 @@ import {
   AdminUserDto,
   ChangeRoleDto,
 } from '../application/dtos/admin-user.dto';
+import { Roles } from '@/shared/presentation/decorators/auth.decorators';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
 const ACTIONS = [
@@ -29,6 +36,8 @@ const ACTIONS = [
   'unlock',
   'force-logout',
   'resend-invite',
+  'reset-password',
+  'reset-2fa',
 ] as const;
 enum AdminActionParam {
   deactivate = 'deactivate',
@@ -36,10 +45,23 @@ enum AdminActionParam {
   unlock = 'unlock',
   'force-logout' = 'force-logout',
   'resend-invite' = 'resend-invite',
+  'reset-password' = 'reset-password',
+  'reset-2fa' = 'reset-2fa',
+}
+
+class AdminActionDto {
+  @ApiPropertyOptional({
+    description: 'Motivo (obrigatório para desbloquear — UC-A04)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string;
 }
 
 // TODO(UC-A01): RolesGuard — só o Super Admin (matriz de permissões do UC-19).
 @ApiTags('admin-users')
+@Roles('SUPER_ADMIN')
 @Controller('admin-users')
 export class AdminUsersController {
   constructor(private readonly users: AdminUsersUseCases) {}
@@ -93,13 +115,14 @@ export class AdminUsersController {
   @ApiParam({ name: 'action', enum: ACTIONS })
   @ApiOperation({
     summary:
-      'UC-19 passo 5 — desactivar, reactivar, desbloquear, forçar logout, reenviar convite',
+      'UC-19 passo 5 — desactivar, reactivar, desbloquear, forçar logout, reenviar convite, nova password, repor 2FA',
   })
   act(
     @Param('id', UUID) id: string,
     @Param('action', new ParseEnumPipe(AdminActionParam)) action: AdminAction,
+    @Body() body: AdminActionDto,
     @ReqMeta() meta: RequestMeta,
   ) {
-    return this.users.act(id, action, meta);
+    return this.users.act(id, action, meta, body?.reason);
   }
 }

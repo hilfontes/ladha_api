@@ -21,7 +21,7 @@ import {
   DomainValidationError,
   EntityNotFoundError,
 } from '@/shared/domain/errors/domain.error';
-import { passwordPolicyErrors } from '../domain/password-policy';
+import { passwordPolicyErrors } from '@/shared/domain/password-policy';
 import {
   AccountLockedError,
   InvalidCredentialsError,
@@ -35,7 +35,7 @@ import {
   MemberAccountRepository,
 } from '../infrastructure/member-account.prisma-repository';
 import { MemberSessionTokens } from '../infrastructure/member-session-tokens';
-import { ScryptPasswordHasher } from '../infrastructure/scrypt-password-hasher';
+import { ScryptPasswordHasher } from '@/shared/infrastructure/security/scrypt-password-hasher';
 
 /** As entradas do portal aparecem no Histórico do associado (UC-03). */
 const ENTITY = 'MEMBER';

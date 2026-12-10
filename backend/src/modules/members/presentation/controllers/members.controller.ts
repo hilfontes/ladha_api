@@ -69,6 +69,7 @@ import { PrintMemberFormUseCase } from '../../application/use-cases/print-member
 import { RegisterMemberUseCase } from '../../application/use-cases/register-member/register-member.use-case';
 import { UpdateMemberUseCase } from '../../application/use-cases/update-member/update-member.use-case';
 import { MemberFileKind } from '../../domain/errors/member.errors';
+import { Roles } from '@/shared/presentation/decorators/auth.decorators';
 
 const FILE_UPLOAD = FileInterceptor('file', {
   // Limite máximo do transporte; cada tipo de ficheiro tem o seu limite no use case.
@@ -203,6 +204,7 @@ export class MembersController {
     return this.changeStatus.execute(id, dto, meta);
   }
 
+  @Roles('SUPER_ADMIN')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({

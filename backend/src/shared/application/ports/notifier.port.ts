@@ -26,6 +26,15 @@ export type NotificationEvent =
   | { type: 'RESERVATION_EXPIRED'; paymentId: string }
   | { type: 'PAYMENT_REFUNDED'; paymentId: string }
   | { type: 'PAYMENT_CONVERTED_TO_DONATION'; paymentId: string }
+  // UC-A04 — conta de administrador bloqueada / desbloqueada.
+  | { type: 'ADMIN_ACCOUNT_LOCKED'; adminUserId: string; email: string }
+  | {
+      type: 'ADMIN_ACCOUNT_UNLOCKED';
+      adminUserId: string;
+      email: string;
+      unlockedBy: string;
+      reason: string;
+    }
   // UC-04 — convite de activação do acesso do associado ao portal.
   | {
       type: 'MEMBER_PORTAL_INVITED';

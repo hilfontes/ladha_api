@@ -147,8 +147,12 @@ export class AdminUser {
     this.props.status = AdminStatus.ACTIVE;
   }
 
-  /** UC-A04 — desbloquear (após tentativas falhadas). */
-  unlock(): void {
+  /** UC-A04 — desbloquear (após tentativas falhadas). 2.4: nunca a própria conta. */
+  unlock(actorId: string | null): void {
+    this.assertNotSelf(
+      actorId,
+      'Não pode desbloquear a sua própria conta: peça a outro administrador.',
+    );
     if (this.props.status !== AdminStatus.BLOCKED) {
       throw new AdminUserRuleError('Esta conta não está bloqueada.');
     }
@@ -175,6 +179,30 @@ export class AdminUser {
     }
     this.props.invitation = invitation;
     this.props.invitedAt = now;
+  }
+
+  /** UC-A02 — ligação para definir nova password (conta já activada). */
+  issuePasswordReset(invitation: { tokenHash: string; expiresAt: Date }): void {
+    if (this.isPendingActivation()) {
+      throw new AdminUserRuleError(
+        'A conta ainda não foi activada: reenvie o convite.',
+      );
+    }
+    if (this.props.status === AdminStatus.DISABLED) {
+      throw new AdminUserRuleError(
+        'Reactive a conta antes de repor a password.',
+      );
+    }
+    this.props.invitation = invitation;
+  }
+
+  /** Repor o 2FA (ex.: telemóvel perdido): novo onboarding no próximo login. */
+  resetTwoFactor(actorId: string | null): void {
+    this.assertNotSelf(
+      actorId,
+      'Não pode repor o seu próprio 2FA: peça a outro administrador.',
+    );
+    this.props.twoFactorEnabled = false;
   }
 
   private assertNotSelf(actorId: string | null, message: string): void {

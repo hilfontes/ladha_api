@@ -15,6 +15,7 @@ import {
   MemberLoginDto,
 } from '../application/dtos/portal-access.dto';
 import { PortalAccessUseCases } from '../application/portal-access.use-cases';
+import { Public } from '@/shared/presentation/decorators/auth.decorators';
 
 /** Quem faz os pedidos públicos (antes de existir sessão). */
 const PUBLIC_ACTOR = 'Associado (portal)';
@@ -24,6 +25,7 @@ const PUBLIC_ACTOR = 'Associado (portal)';
  * do frontend, que guarda o token numa cookie httpOnly.
  */
 @ApiTags('portal-auth')
+@Public()
 @Controller('portal-auth')
 export class PortalAuthController {
   constructor(private readonly access: PortalAccessUseCases) {}

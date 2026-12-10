@@ -4,6 +4,7 @@ import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'node:path';
 import { envValidationSchema } from './config/env.validation';
 import { ActivitiesModule } from './modules/activities/activities.module';
+import { AdminAuthModule } from './modules/admin-auth/admin-auth.module';
 import { UPLOADS_PUBLIC_PREFIX } from './modules/activities/application/mappers/activity.mapper';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { LocationsModule } from './modules/locations/locations.module';
@@ -29,6 +30,7 @@ import { SharedModule } from './shared/shared.module';
       serveStaticOptions: { fallthrough: false, index: false },
     }),
     SharedModule,
+    AdminAuthModule,
     PortalAccessModule,
     LocationsModule,
     MembersModule,

@@ -71,6 +71,6 @@ describe('AdminUser (UC-19)', () => {
     expect(() => u.reinvite(invitation, NOW)).toThrow(/Reactive/);
     u.reactivate();
     expect(u.status).toBe(AdminStatus.ACTIVE);
-    expect(() => u.unlock()).toThrow(/não está bloqueada/);
+    expect(() => u.unlock(null)).toThrow(/não está bloqueada/);
   });
 });

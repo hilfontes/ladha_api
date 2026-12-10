@@ -25,7 +25,8 @@
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
     "db:studio": "prisma studio",
-    "db:reference": "tsx prisma/reference-data.ts"
+    "db:reference": "tsx prisma/reference-data.ts",
+    "admin:bootstrap": "tsx prisma/create-super-admin.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

@@ -39,6 +39,7 @@ import {
   ResendReceiptUseCase,
   VerifyReceiptUseCase,
 } from '../../application/use-cases/receipts/receipt.use-cases';
+import { Public } from '@/shared/presentation/decorators/auth.decorators';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
 
@@ -116,6 +117,7 @@ export class ReceiptsController {
 
 /** UC-12 A3 — verificação pública de autenticidade (sem sessão, com rate limiting). */
 @ApiTags('public')
+@Public()
 @Controller('public/receipts')
 @UseGuards(ThrottlerGuard)
 export class PublicReceiptsController {

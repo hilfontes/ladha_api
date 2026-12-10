@@ -23,6 +23,11 @@ export interface EnvironmentVariables {
   RESERVATION_EXPIRY_INTERVAL_MINUTES: number;
   /** UC-04 — segredo HMAC dos tokens de sessão do associado (≥ 32 caracteres). */
   MEMBER_SESSION_SECRET: string;
+  /**
+   * UC-A01 — segredo HMAC das sessões de administrador e base da chave que
+   * cifra os segredos TOTP (≥ 32 caracteres). Mudá-lo obriga a refazer o 2FA.
+   */
+  ADMIN_SESSION_SECRET: string;
 }
 
 export const envValidationSchema = Joi.object<EnvironmentVariables>({
@@ -53,6 +58,15 @@ export const envValidationSchema = Joi.object<EnvironmentVariables>({
       then: Joi.required(),
       otherwise: Joi.optional().default(
         'dev-only-member-session-secret-not-for-production',
+      ),
+    }),
+  ADMIN_SESSION_SECRET: Joi.string()
+    .min(32)
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.optional().default(
+        'dev-only-admin-session-secret-not-for-production',
       ),
     }),
 });

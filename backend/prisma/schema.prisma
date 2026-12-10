@@ -566,26 +566,38 @@ enum AdminStatus {
 
 /// Contas da administração (UC-19). Nunca são eliminadas, só desactivadas.
 model AdminUser {
-  id                  String      @id @default(uuid()) @db.Uuid
-  fullName            String      @map("full_name") @db.VarChar(150)
-  email               String      @unique @db.VarChar(254)
-  phone               String?     @db.VarChar(20)
-  role                AdminRole
-  status              AdminStatus @default(ACTIVE)
+  id                      String         @id @default(uuid()) @db.Uuid
+  fullName                String         @map("full_name") @db.VarChar(150)
+  email                   String         @unique @db.VarChar(254)
+  phone                   String?        @db.VarChar(20)
+  role                    AdminRole
+  status                  AdminStatus    @default(ACTIVE)
   /// Ficha de associado ligada (RN-11: não trata os seus próprios pagamentos).
-  memberId            String?     @unique @map("member_id") @db.Uuid
-  member              Member?     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  memberId                String?        @unique @map("member_id") @db.Uuid
+  member                  Member?        @relation(fields: [memberId], references: [id], onDelete: Restrict)
   /// SHA-256 do token do convite de activação (o token nunca é guardado).
-  invitationTokenHash String?     @map("invitation_token_hash") @db.Char(64)
-  invitationExpiresAt DateTime?   @map("invitation_expires_at") @db.Timestamptz(3)
-  invitedAt           DateTime    @map("invited_at") @db.Timestamptz(3)
-  activatedAt         DateTime?   @map("activated_at") @db.Timestamptz(3)
-  lastLoginAt         DateTime?   @map("last_login_at") @db.Timestamptz(3)
-  twoFactorEnabled    Boolean     @default(false) @map("two_factor_enabled")
+  invitationTokenHash     String?        @map("invitation_token_hash") @db.Char(64)
+  invitationExpiresAt     DateTime?      @map("invitation_expires_at") @db.Timestamptz(3)
+  invitedAt               DateTime       @map("invited_at") @db.Timestamptz(3)
+  activatedAt             DateTime?      @map("activated_at") @db.Timestamptz(3)
+  lastLoginAt             DateTime?      @map("last_login_at") @db.Timestamptz(3)
+  twoFactorEnabled        Boolean        @default(false) @map("two_factor_enabled")
   /// UC-A03 — sessões emitidas antes deste instante deixam de ser aceites.
-  sessionsRevokedAt   DateTime?   @map("sessions_revoked_at") @db.Timestamptz(3)
-  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessionsRevokedAt       DateTime?      @map("sessions_revoked_at") @db.Timestamptz(3)
+  /// UC-A01 — scrypt (ver ScryptPasswordHasher); null até à activação.
+  passwordHash            String?        @map("password_hash") @db.VarChar(255)
+  passwordChangedAt       DateTime?      @map("password_changed_at") @db.Timestamptz(3)
+  /// UC-A04 — falhas seguidas de password (a 5.ª bloqueia a conta).
+  failedLoginAttempts     Int            @default(0) @map("failed_login_attempts")
+  lastFailedLoginAt       DateTime?      @map("last_failed_login_at") @db.Timestamptz(3)
+  /// UC-A01 — segredo TOTP cifrado (AES-256-GCM); null até ao onboarding do 2FA.
+  totpSecret              String?        @map("totp_secret") @db.VarChar(255)
+  /// UC-A01 critério 3 — 5 códigos errados bloqueiam o 2FA durante 30 minutos.
+  twoFactorFailedAttempts Int            @default(0) @map("two_factor_failed_attempts")
+  twoFactorLockedUntil    DateTime?      @map("two_factor_locked_until") @db.Timestamptz(3)
+  sessions                AdminSession[]
+  createdAt               DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([role, status])
   @@map("admin_users")
@@ -634,4 +646,35 @@ model MemberAccount {
 
   @@index([status])
   @@map("member_accounts")
+}
+
+/// UC-A03 — motivo do fim de uma sessão de administrador.
+enum AdminSessionEndReason {
+  MANUAL
+  TIMEOUT
+  /// Nova sessão noutro dispositivo (política de sessão única).
+  SUPERSEDED
+  /// Terminada por um Super Admin, por desactivação ou nova password.
+  FORCED
+  EXPIRED
+}
+
+/// UC-A03 — sessões dos administradores (activas e histórico).
+model AdminSession {
+  id          String                 @id @default(uuid()) @db.Uuid
+  adminUserId String                 @map("admin_user_id") @db.Uuid
+  adminUser   AdminUser              @relation(fields: [adminUserId], references: [id], onDelete: Restrict)
+  createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt  DateTime               @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt   DateTime               @map("expires_at") @db.Timestamptz(3)
+  endedAt     DateTime?              @map("ended_at") @db.Timestamptz(3)
+  endReason   AdminSessionEndReason? @map("end_reason")
+  ipAddress   String?                @map("ip_address") @db.VarChar(64)
+  userAgent   String?                @map("user_agent") @db.VarChar(400)
+  /// Entrou com 2FA (UC-A05 — método 2FA).
+  twoFactor   Boolean                @default(false) @map("two_factor")
+
+  @@index([adminUserId, endedAt])
+  @@index([createdAt])
+  @@map("admin_sessions")
 }

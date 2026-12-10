@@ -58,6 +58,7 @@ import {
   ReserveTicketsUseCase,
   SubmitTicketProofUseCase,
 } from '../../application/use-cases/portal-tickets.use-cases';
+import { Public } from '@/shared/presentation/decorators/auth.decorators';
 
 const UUID = new ParseUUIDPipe({ version: '4' });
 
@@ -73,6 +74,7 @@ const UUID = new ParseUUIDPipe({ version: '4' });
   description: 'Id da ficha do associado (modo de demonstração, sem sessão)',
 })
 @UseGuards(PortalMemberGuard)
+@Public()
 @Controller('portal')
 export class PortalTicketsController {
   constructor(
