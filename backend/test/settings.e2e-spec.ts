@@ -336,6 +336,37 @@ describe('Configurações e administradores — UC-06 e UC-19 (e2e)', () => {
         .send({ provinceId: province.id, name })
         .expect(422);
     });
+
+    it('site público: grava todas as secções, recusa ligações inseguras e é lido sem sessão', async () => {
+      const read = async () =>
+        (
+          (await api().get('/api/v1/settings/site').expect(200))
+            .body as Envelope<Record<string, Record<string, unknown>>>
+        ).data;
+      const { updated: _u, ...site } = await read();
+      expect(Object.keys(site)).toEqual(
+        expect.arrayContaining(['figures', 'programme', 'statutes']),
+      );
+
+      const edited = structuredClone(site);
+      edited.figures.inMenu = true;
+      edited.figures.menuLabel = 'Números';
+      await api().put('/api/v1/settings/site').send(edited).expect(200);
+      expect((await read()).figures).toMatchObject({
+        inMenu: true,
+        menuLabel: 'Números',
+      });
+
+      const unsafe = structuredClone(site);
+      unsafe.statutes.documentUrl = 'javascript:alert(1)';
+      const problem = (
+        await api().put('/api/v1/settings/site').send(unsafe).expect(422)
+      ).body as Problem;
+      expect(problem.errors).toHaveProperty(['statutes.documentUrl']);
+
+      // Repõe (a BD de testes é partilhada).
+      await api().put('/api/v1/settings/site').send(site).expect(200);
+    });
   });
 
   describe('UC-19 — administradores', () => {

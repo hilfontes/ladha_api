@@ -116,6 +116,7 @@ export class PrismaSettingsStore
       where: { key: { in: KEYS } },
     });
     const next = structuredClone(this.defaults);
+    const info = new Map<SettingsKey, { at: Date; by: string }>();
     for (const row of rows) {
       const key = row.key as SettingsKey;
       // Campos novos (versões futuras) ficam com o valor por omissão.
@@ -123,9 +124,10 @@ export class PrismaSettingsStore
         key === 'site'
           ? mergeSiteContent(row.value)
           : { ...this.defaults[key], ...(row.value as object) };
-      this.info.set(key, { at: row.updatedAt, by: row.updatedByName });
+      info.set(key, { at: row.updatedAt, by: row.updatedByName });
     }
     this.values = next;
+    this.info = info;
     await this.applyOrganization();
   }
 

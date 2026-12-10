@@ -178,6 +178,38 @@ describe('validateSiteContent (UC-19 — site público)', () => {
   });
 });
 
+describe('validateSiteContent — Estatutos e menu', () => {
+  const site = () => structuredClone(DEFAULT_SITE_CONTENT);
+
+  it('aceita um caminho do site ou https:// e recusa outros esquemas', () => {
+    const ok = site();
+    ok.statutes.documentUrl = 'https://exemplo.ao/estatutos.pdf';
+    expect(validateSiteContent(ok).statutes.documentUrl).toBe(
+      'https://exemplo.ao/estatutos.pdf',
+    );
+    for (const bad of [
+      'javascript:alert(1)',
+      '//outro.site/x.pdf',
+      'http://x.ao',
+    ]) {
+      const input = site();
+      input.statutes.documentUrl = bad;
+      expect(errorsOf(() => validateSiteContent(input))).toHaveProperty([
+        'statutes.documentUrl',
+      ]);
+    }
+  });
+
+  it('guarda a opção "mostrar no menu" de cada secção', () => {
+    const input = site();
+    input.figures.inMenu = true;
+    input.statutes.inMenu = false;
+    const result = validateSiteContent(input);
+    expect(result.figures.inMenu).toBe(true);
+    expect(result.statutes.inMenu).toBe(false);
+  });
+});
+
 describe('mergeSiteContent', () => {
   it('completa com os textos de origem os campos que não foram gravados', () => {
     const merged = mergeSiteContent({

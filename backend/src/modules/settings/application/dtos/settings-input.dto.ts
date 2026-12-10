@@ -246,7 +246,31 @@ export class SiteContentDto {
   @IsObject()
   actions!: Record<string, unknown>;
 
-  @ApiProperty({ description: 'Contactos (menu, título, texto)' })
+  @ApiProperty({ description: 'As doenças do sangue em números' })
+  @IsObject()
+  figures!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Resultados alcançados (números + nota)' })
+  @IsObject()
+  results!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Anemia falciforme (razões)' })
+  @IsObject()
+  focus!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Programa (eixos, metas e nota)' })
+  @IsObject()
+  programme!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Parcerias e redes' })
+  @IsObject()
+  partners!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Estatutos (resumo e ligação para o PDF)' })
+  @IsObject()
+  statutes!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Contactos (menu, título, introdução)' })
   @IsObject()
   contacts!: Record<string, unknown>;
 }
