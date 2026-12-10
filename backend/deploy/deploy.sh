@@ -29,4 +29,4 @@ fi
 echo "==> restart"
 sudo /usr/bin/systemctl restart ladha-api
 sleep 3
-sudo /usr/bin/systemctl status ladha-api --no-pager | head -5
+sudo /usr/bin/systemctl status ladha-api | head -5 || true
