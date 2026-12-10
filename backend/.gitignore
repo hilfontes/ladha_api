@@ -5,5 +5,5 @@ coverage
 *.log
 
 /src/generated/prisma
-storage
-storage-test
+/storage
+/storage-test
