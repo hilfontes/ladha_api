@@ -28,10 +28,15 @@ if ss -tln | grep -q ":$API_PORT " && ! systemctl is-active --quiet ladha-api; t
   exit 1
 fi
 
-log "Pacotes base"
+log "Pacotes base e bibliotecas do Chrome (sem reiniciar outros serviços)"
+export NEEDRESTART_MODE=l
 apt-get update -y
-apt-get install -y ca-certificates curl gnupg git openssl nginx certbot \
+apt-get install -y ca-certificates curl gnupg git openssl unzip nginx certbot \
   python3-certbot-nginx fonts-liberation fonts-dejavu-core
+# Nomes do Ubuntu 24.04 (t64); no 22.04 retire o sufixo t64.
+apt-get install -y libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libasound2t64 \
+  libgbm1 libcairo2 libpango-1.0-0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+  libatspi2.0-0t64 libnss3 libxkbcommon0 libdrm2 libxshmfence1 libx11-xcb1
 
 log "Swap de 2 GB (build e Chrome em droplets pequenas)"
 if ! swapon --show | grep -q .; then
@@ -144,10 +149,17 @@ visudo -cf /etc/sudoers.d/ladha-api
 log "Primeiro deploy (build, migrations, dados de referência)"
 sudo -u $APP_USER -H bash $APP_DIR/deploy/deploy.sh --first-run
 
-log "Chrome e dependências de sistema (PDFs)"
+log "Chrome para os PDFs"
 cd $APP_DIR
-sudo -u $APP_USER -H npx --yes puppeteer browsers install chrome >/dev/null
-npx --yes puppeteer browsers install chrome --install-deps >/dev/null
+CHROME_GLOB="/home/$APP_USER/.cache/puppeteer/chrome/*/chrome-linux64/chrome"
+# Remove instalações incompletas (pasta criada mas sem executável).
+for d in /home/$APP_USER/.cache/puppeteer/chrome/*/; do
+  [ -d "$d" ] && [ ! -x "$d/chrome-linux64/chrome" ] && rm -rf "$d"
+done
+sudo -u $APP_USER -H npx puppeteer browsers install chrome
+if ldd $CHROME_GLOB | grep -q 'not found'; then
+  echo "Faltam bibliotecas do Chrome:" >&2; ldd $CHROME_GLOB | grep 'not found' >&2; exit 1
+fi
 systemctl restart ladha-api
 
 log "nginx: site próprio para $API_DOMAIN"
