@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type IClock } from '@/shared/application/ports/clock.port';
 import { YearMonth } from '@/shared/domain/value-objects/year-month.vo';
-import { MemberStatus } from '@/modules/members/domain/enums/member-status.enum';
+import { hasHemophilia } from '@/modules/members/domain/entities/member.entity';
+import {
+  ClinicalSeverity,
+  MemberStatus,
+} from '@/modules/members/domain/enums/member-status.enum';
 import {
   DUES_POLICY,
   type IMemberRepository,
@@ -13,7 +17,10 @@ import {
   type IPaymentRepository,
   PAYMENT_REPOSITORY,
 } from '@/modules/payments/domain/interfaces/payment-repository.interface';
-import { DashboardSummaryResponseDto } from '../../dtos/dashboard-summary-response.dto';
+import {
+  DashboardSummaryResponseDto,
+  HemophiliaKpiDto,
+} from '../../dtos/dashboard-summary-response.dto';
 
 /** Início do mês (00:00 de Luanda = 23:00 UTC do dia anterior). */
 function startOfLuandaMonth(month: YearMonth): Date {
@@ -50,6 +57,24 @@ export class GetDashboardSummaryUseCase {
       (member) => member.duesSituation(now, this.duesPolicy).isUpToDate,
     ).length;
 
+    const hemophilia: HemophiliaKpiDto = {
+      total: 0,
+      severe: 0,
+      moderate: 0,
+      mild: 0,
+      notIndicated: 0,
+    };
+    for (const member of active) {
+      const { conditions, clinicalSeverity } = member.profile;
+      if (!hasHemophilia(conditions)) continue;
+      hemophilia.total += 1;
+      if (clinicalSeverity === ClinicalSeverity.SEVERE) hemophilia.severe += 1;
+      else if (clinicalSeverity === ClinicalSeverity.MODERATE)
+        hemophilia.moderate += 1;
+      else if (clinicalSeverity === ClinicalSeverity.MILD) hemophilia.mild += 1;
+      else hemophilia.notIndicated += 1;
+    }
+
     return {
       members: {
         active: active.length,
@@ -58,6 +83,7 @@ export class GetDashboardSummaryUseCase {
         inArrears: active.length - upToDate,
         upToDateRate: active.length === 0 ? 0 : upToDate / active.length,
       },
+      hemophilia,
       pendingPayments: {
         count: pending.count,
         total: pending.total.toKwanza(),

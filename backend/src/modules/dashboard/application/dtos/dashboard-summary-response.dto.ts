@@ -25,6 +25,24 @@ export class MembersKpiDto {
   upToDateRate!: number;
 }
 
+/** Associados activos com Hemofilia A ou B, por classificação clínica (RN-09: só contagens). */
+export class HemophiliaKpiDto {
+  @ApiProperty({ description: 'Activos com Hemofilia A ou B' })
+  total!: number;
+
+  @ApiProperty()
+  severe!: number;
+
+  @ApiProperty()
+  moderate!: number;
+
+  @ApiProperty()
+  mild!: number;
+
+  @ApiProperty({ description: 'Sem classificação clínica indicada' })
+  notIndicated!: number;
+}
+
 export class PendingPaymentsKpiDto {
   @ApiProperty()
   count!: number;
@@ -36,6 +54,9 @@ export class PendingPaymentsKpiDto {
 export class DashboardSummaryResponseDto {
   @ApiProperty({ type: MembersKpiDto })
   members!: MembersKpiDto;
+
+  @ApiProperty({ type: HemophiliaKpiDto })
+  hemophilia!: HemophiliaKpiDto;
 
   @ApiProperty({ type: PendingPaymentsKpiDto })
   pendingPayments!: PendingPaymentsKpiDto;

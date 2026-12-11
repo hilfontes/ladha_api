@@ -2,7 +2,11 @@ import { IClock } from '@/shared/application/ports/clock.port';
 import { Money } from '@/shared/domain/value-objects/money.vo';
 import { YearMonth } from '@/shared/domain/value-objects/year-month.vo';
 import { Member } from '@/modules/members/domain/entities/member.entity';
-import { MemberStatus } from '@/modules/members/domain/enums/member-status.enum';
+import {
+  ClinicalSeverity,
+  MemberCondition,
+  MemberStatus,
+} from '@/modules/members/domain/enums/member-status.enum';
 import { IMemberRepository } from '@/modules/members/domain/interfaces/member-repository.interface';
 import { DuesPolicy } from '@/modules/members/domain/value-objects/dues-policy.vo';
 import { memberFixture } from '@/modules/members/testing/member.fixture';
@@ -86,6 +90,50 @@ describe('GetDashboardSummaryUseCase', () => {
     expect(currentTo.toISOString()).toBe('2026-11-30T23:00:00.000Z');
     expect(previousFrom.toISOString()).toBe('2026-09-30T23:00:00.000Z');
     expect(previousTo).toEqual(currentFrom);
+  });
+
+  it('conta os hemofílicos activos por classificação clínica', async () => {
+    const patient = (
+      id: string,
+      conditions: MemberCondition[],
+      clinicalSeverity: ClinicalSeverity | null,
+    ) =>
+      memberFixture({
+        id,
+        profile: {
+          conditions,
+          clinicalSeverity,
+          healthDataConsentAt: NOW,
+        },
+      });
+    members.findByStatus.mockResolvedValue([
+      patient(
+        'a-grave',
+        [MemberCondition.HEMOPHILIA_A],
+        ClinicalSeverity.SEVERE,
+      ),
+      patient(
+        'b-grave',
+        [MemberCondition.HEMOPHILIA_B],
+        ClinicalSeverity.SEVERE,
+      ),
+      patient(
+        'a-ligeira',
+        [MemberCondition.HEMOPHILIA_A],
+        ClinicalSeverity.MILD,
+      ),
+      patient('b-sem', [MemberCondition.HEMOPHILIA_B], null),
+      patient('drepanocitose', [MemberCondition.SICKLE_CELL], null),
+      activeMember('amigo', null),
+    ]);
+    const summary = await useCase.execute();
+    expect(summary.hemophilia).toEqual({
+      total: 4,
+      severe: 2,
+      moderate: 0,
+      mild: 1,
+      notIndicated: 1,
+    });
   });
 
   it('devolve taxa 0 quando não há associados activos', async () => {
