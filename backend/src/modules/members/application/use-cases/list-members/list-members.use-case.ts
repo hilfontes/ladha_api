@@ -75,6 +75,7 @@ export function toSearchCriteria(
     status: filters.status,
     occupation: filters.occupation,
     causeLink: filters.causeLink,
+    clinicalSeverity: filters.clinicalSeverity,
     provinceId: filters.provinceId,
     municipalityId: filters.municipalityId,
     admittedFrom: filters.admittedFrom

@@ -14,6 +14,7 @@ import {
   MinLength,
 } from 'class-validator';
 import {
+  ClinicalSeverity,
   MemberCauseLink,
   MemberDuesStatus,
   MemberOccupation,
@@ -54,6 +55,14 @@ export class MemberFiltersDto {
   @IsOptional()
   @IsEnum(MemberCauseLink)
   causeLink?: MemberCauseLink;
+
+  @ApiPropertyOptional({
+    enum: ClinicalSeverity,
+    description: 'Classificação clínica (doentes hemofílicos)',
+  })
+  @IsOptional()
+  @IsEnum(ClinicalSeverity)
+  clinicalSeverity?: ClinicalSeverity;
 
   @ApiPropertyOptional()
   @IsOptional()

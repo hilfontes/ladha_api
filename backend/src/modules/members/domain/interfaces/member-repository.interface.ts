@@ -2,6 +2,7 @@ import { PaymentStatus } from '@/modules/payments/domain/enums/payment.enums';
 import { PageRequest, PageResult } from '@/shared/application/pagination';
 import { Member, MemberStatusChange } from '../entities/member.entity';
 import {
+  ClinicalSeverity,
   MemberCauseLink,
   MemberOccupation,
   MemberStatus,
@@ -13,6 +14,8 @@ export interface MemberSearchCriteria {
   status?: MemberStatus;
   occupation?: MemberOccupation;
   causeLink?: MemberCauseLink;
+  /** Classificação clínica (só existe para hemofílicos). */
+  clinicalSeverity?: ClinicalSeverity;
   provinceId?: number;
   municipalityId?: number;
   /** Datas de calendário, inclusivas. */

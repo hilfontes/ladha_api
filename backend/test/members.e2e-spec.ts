@@ -274,6 +274,23 @@ describe('Associados — UC-01 a UC-03 (e2e)', () => {
       ).body as Envelope<MemberDetail>;
       expect(updated.data.clinicalSeverity).toBe('MILD');
 
+      // Filtro da lista: só aparece na classificação certa.
+      const listed = async (clinicalSeverity: string) =>
+        (
+          (
+            await api()
+              .get('/api/v1/members')
+              .query({ search: name, clinicalSeverity })
+              .expect(200)
+          ).body as Envelope<Paginated<MemberDetail>>
+        ).data.items.map((i) => i.id);
+      expect(await listed('MILD')).toEqual([member.id]);
+      expect(await listed('SEVERE')).toEqual([]);
+      await api()
+        .get('/api/v1/members')
+        .query({ clinicalSeverity: 'MUITO_GRAVE' })
+        .expect(400);
+
       const csv = await api()
         .get('/api/v1/members/export')
         .query({ format: 'csv', search: name })

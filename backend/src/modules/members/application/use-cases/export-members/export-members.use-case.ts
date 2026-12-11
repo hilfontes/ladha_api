@@ -137,6 +137,11 @@ export class ExportMembersUseCase {
         `Ligação à causa: ${MEMBER_LABELS.causeLink[query.causeLink]}`,
       );
     }
+    if (query.clinicalSeverity) {
+      lines.push(
+        `Classificação clínica: ${MEMBER_LABELS.clinicalSeverity[query.clinicalSeverity]}`,
+      );
+    }
     if (query.provinceId || query.municipalityId) {
       const provinces = await this.locations.findAllProvinces();
       const province = provinces.find((p) => p.id === query.provinceId);

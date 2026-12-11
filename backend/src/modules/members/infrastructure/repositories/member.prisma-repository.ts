@@ -26,6 +26,7 @@ import {
   MemberSearchCriteria,
 } from '../../domain/interfaces/member-repository.interface';
 import {
+  toPrismaClinicalSeverity,
   toPrismaMemberCondition,
   toPrismaMemberOccupation,
   toPrismaMemberStatus,
@@ -318,6 +319,11 @@ function buildWhere(criteria: MemberSearchCriteria): Prisma.MemberWhereInput {
     });
   }
   if (criteria.causeLink) and.push(causeLinkWhere(criteria.causeLink));
+  if (criteria.clinicalSeverity) {
+    and.push({
+      clinicalSeverity: toPrismaClinicalSeverity(criteria.clinicalSeverity),
+    });
+  }
 
   return { AND: and };
 }
