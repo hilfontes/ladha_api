@@ -101,6 +101,7 @@ export const REPORT_CATALOG: Record<
       'duesStatus',
       'occupation',
       'causeLink',
+      'clinicalSeverity',
       'provinceId',
       'admittedFrom',
       'admittedTo',
@@ -110,13 +111,13 @@ export const REPORT_CATALOG: Record<
     title: 'Mapa de quotas',
     description:
       'Associado × mês (12 meses) com o estado de cada quota e os valores pagos, com totais por linha e por coluna.',
-    filters: ['year', 'memberStatus', 'occupation'],
+    filters: ['year', 'memberStatus', 'occupation', 'clinicalSeverity'],
   },
   [ReportCode.ARREARS]: {
     title: 'Associados em atraso',
     description:
       'Meses em atraso, valor em dívida (pela tabela em vigor em cada mês) e último pagamento.',
-    filters: ['minMonths', 'provinceId'],
+    filters: ['minMonths', 'provinceId', 'clinicalSeverity'],
   },
   [ReportCode.REVENUE]: {
     title: 'Receitas',
@@ -237,6 +238,11 @@ export class ReportBuilders {
         label: 'Ligação à causa',
         value: MEMBER_LABELS.causeLink[q.causeLink],
       });
+    if (q.clinicalSeverity)
+      filters.push({
+        label: 'Classificação clínica',
+        value: MEMBER_LABELS.clinicalSeverity[q.clinicalSeverity],
+      });
     await this.pushProvince(filters, q.provinceId);
     if (q.admittedFrom || q.admittedTo)
       filters.push({
@@ -298,6 +304,7 @@ export class ReportBuilders {
       await this.members.findAllMatching({
         status: q.memberStatus,
         occupation: q.occupation,
+        clinicalSeverity: q.clinicalSeverity,
       })
     )
       .filter((r) => r.member.admissionMonth.year <= year)
@@ -317,6 +324,11 @@ export class ReportBuilders {
       filters.push({
         label: 'Situação profissional',
         value: MEMBER_LABELS.occupation[q.occupation],
+      });
+    if (q.clinicalSeverity)
+      filters.push({
+        label: 'Classificação clínica',
+        value: MEMBER_LABELS.clinicalSeverity[q.clinicalSeverity],
       });
     const result = this.base(ReportCode.DUES_MAP, filters, true);
 
@@ -396,11 +408,17 @@ export class ReportBuilders {
     const schedule = await this.catalog.feeSchedule();
     const records = await this.members.findAllMatching({
       provinceId: q.provinceId,
+      clinicalSeverity: q.clinicalSeverity,
     });
     const filters: AppliedFilter[] = [
       { label: 'Mínimo de meses em atraso', value: String(minMonths) },
     ];
     await this.pushProvince(filters, q.provinceId);
+    if (q.clinicalSeverity)
+      filters.push({
+        label: 'Classificação clínica',
+        value: MEMBER_LABELS.clinicalSeverity[q.clinicalSeverity],
+      });
     const result = this.base(ReportCode.ARREARS, filters, true);
 
     let missingTable = false;

@@ -25,7 +25,7 @@ interface Report {
   sections: Section[];
 }
 interface Catalog {
-  reports: { code: string }[];
+  reports: { code: string; filters: string[] }[];
   activities: { id: string }[];
   years: number[];
 }
@@ -110,6 +110,66 @@ describe('Relatórios — UC-17 R-01 a R-08 (e2e)', () => {
       Number(section.totals?.[`m${i + 1}`] ?? 0),
     ).reduce((a, b) => a + b, 0);
     expect(Math.round(monthSum * 100) / 100).toBe(section.totals?.total);
+  });
+
+  it('classificação clínica: filtro em R-01, R-02 e R-03', async () => {
+    for (const code of ['R-01', 'R-02', 'R-03']) {
+      expect(catalog.reports.find((r) => r.code === code)?.filters).toContain(
+        'clinicalSeverity',
+      );
+    }
+    const provinces = (
+      (await api().get('/api/v1/locations/provinces').expect(200))
+        .body as Envelope<{ id: number; municipalities: { id: number }[] }[]>
+    ).data;
+    const province = provinces.find((p) => p.municipalities.length > 0)!;
+    const letters = Array.from({ length: 8 }, () =>
+      String.fromCharCode(97 + Math.floor(Math.random() * 26)),
+    ).join('');
+    const name = `Relatorio Moderada ${letters}`;
+    await api()
+      .post('/api/v1/members')
+      .send({
+        fullName: name,
+        birthDate: '1992-02-02',
+        nationality: 'AO',
+        address: 'Rua do teste, 3',
+        provinceId: province.id,
+        municipalityId: province.municipalities[0].id,
+        phone: '923 777 888',
+        email: `relatorio.${Date.now()}@exemplo.ao`,
+        occupation: 'WORKER',
+        familyHemophilia: false,
+        familySickleCell: false,
+        conditions: ['HEMOPHILIA_B'],
+        clinicalSeverity: 'MODERATE',
+        healthDataConsent: true,
+      })
+      .expect(201);
+
+    const q = `?search=${encodeURIComponent(name)}`;
+    const moderate = await report('R-01', `${q}&clinicalSeverity=MODERATE`);
+    expect(moderate.sections[0].rows.map((r) => r.name)).toEqual([name]);
+    expect(moderate.filters).toContainEqual({
+      label: 'Classificação clínica',
+      value: 'Moderada',
+    });
+    const severe = await report('R-01', `${q}&clinicalSeverity=SEVERE`);
+    expect(severe.sections[0].rows).toHaveLength(0);
+
+    const year = new Date().getUTCFullYear();
+    const map = await report('R-02', `?year=${year}&clinicalSeverity=MODERATE`);
+    expect(map.sections[0].rows.some((r) => r.name === name)).toBe(true);
+    expect(map.filters).toContainEqual({
+      label: 'Classificação clínica',
+      value: 'Moderada',
+    });
+    const arrears = await report('R-03', '?clinicalSeverity=MILD');
+    expect(arrears.filters).toContainEqual({
+      label: 'Classificação clínica',
+      value: 'Ligeira',
+    });
+    await api().get('/api/v1/reports/R-01?clinicalSeverity=XX').expect(400);
   });
 
   it('R-03 filtra pelo mínimo de meses; R-08 lista rejeitados e anulados do período', async () => {
