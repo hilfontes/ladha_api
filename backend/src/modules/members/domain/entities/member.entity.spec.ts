@@ -2,6 +2,7 @@ import { DomainValidationError } from '@/shared/domain/errors/domain.error';
 import { YearMonth } from '@/shared/domain/value-objects/year-month.vo';
 import { memberFixture, profileInput } from '../../testing/member.fixture';
 import {
+  ClinicalSeverity,
   GuardianRelationship,
   InactivationCause,
   MemberCondition,
@@ -139,6 +140,71 @@ describe('Member.register (UC-01)', () => {
       }),
     });
     expect(member.profile.healthDataConsentAt).toEqual(NOW);
+  });
+
+  it('classificação clínica: guarda-se para hemofílicos (A ou B) e é opcional', () => {
+    const severe = register({
+      profile: profileInput({
+        conditions: [MemberCondition.HEMOPHILIA_A],
+        clinicalSeverity: ClinicalSeverity.SEVERE,
+        healthDataConsent: true,
+      }),
+    });
+    expect(severe.profile.clinicalSeverity).toBe(ClinicalSeverity.SEVERE);
+
+    const mildB = register({
+      profile: profileInput({
+        conditions: [MemberCondition.HEMOPHILIA_B],
+        clinicalSeverity: ClinicalSeverity.MILD,
+        healthDataConsent: true,
+      }),
+    });
+    expect(mildB.profile.clinicalSeverity).toBe(ClinicalSeverity.MILD);
+
+    const notIndicated = register({
+      profile: profileInput({
+        conditions: [MemberCondition.HEMOPHILIA_A],
+        healthDataConsent: true,
+      }),
+    });
+    expect(notIndicated.profile.clinicalSeverity).toBeNull();
+  });
+
+  it('classificação clínica: não se guarda para drepanocitose nem Von Willebrand', () => {
+    for (const condition of [
+      MemberCondition.SICKLE_CELL,
+      MemberCondition.VON_WILLEBRAND,
+    ]) {
+      const member = register({
+        profile: profileInput({
+          conditions: [condition],
+          clinicalSeverity: ClinicalSeverity.SEVERE,
+          healthDataConsent: true,
+        }),
+      });
+      expect(member.profile.clinicalSeverity).toBeNull();
+    }
+  });
+
+  it('classificação clínica: sem doença marcada não se guarda; ao tirar a doença, apaga-se', () => {
+    const friend = register({
+      profile: profileInput({ clinicalSeverity: ClinicalSeverity.MILD }),
+    });
+    expect(friend.profile.clinicalSeverity).toBeNull();
+
+    const member = register({
+      profile: profileInput({
+        conditions: [MemberCondition.HEMOPHILIA_B],
+        clinicalSeverity: ClinicalSeverity.MODERATE,
+        healthDataConsent: true,
+      }),
+    });
+    const changes = member.updateProfile(
+      profileInput({ clinicalSeverity: ClinicalSeverity.MODERATE }),
+      NOW,
+    );
+    expect(member.profile.clinicalSeverity).toBeNull();
+    expect(changes.map((c) => c.field)).toContain('clinicalSeverity');
   });
 
   it('exige encarregado de educação para menores de 18 anos', () => {

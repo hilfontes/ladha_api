@@ -17,6 +17,7 @@ import {
 import {
   GuardianRelationship,
   InactivationCause,
+  ClinicalSeverity,
   MemberCondition,
   MemberOccupation,
   MemberStatus,
@@ -149,6 +150,16 @@ export class MemberProfileDto {
   @ArrayUnique()
   @IsEnum(MemberCondition, { each: true })
   conditions!: MemberCondition[];
+
+  @ApiPropertyOptional({
+    enum: ClinicalSeverity,
+    nullable: true,
+    description:
+      'Classificação clínica (só para Hemofilia A ou B; ignorada nos outros casos)',
+  })
+  @IsOptional()
+  @IsEnum(ClinicalSeverity)
+  clinicalSeverity?: ClinicalSeverity | null;
 
   @ApiProperty({
     description:

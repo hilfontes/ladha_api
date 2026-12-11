@@ -158,6 +158,11 @@ export class ExportMembersUseCase {
 function causeLinkLabels(member: Member): string[] {
   const p = member.profile;
   const labels: string[] = p.conditions.map((c) => MEMBER_LABELS.condition[c]);
+  if (p.clinicalSeverity) {
+    labels.push(
+      `Classificação clínica: ${MEMBER_LABELS.clinicalSeverity[p.clinicalSeverity]}`,
+    );
+  }
   if (p.familyHemophilia)
     labels.push(MEMBER_LABELS.causeLink[MemberCauseLink.FAMILY_HEMOPHILIA]);
   if (p.familySickleCell)

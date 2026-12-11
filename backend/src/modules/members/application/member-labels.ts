@@ -1,4 +1,5 @@
 import {
+  ClinicalSeverity,
   GuardianRelationship,
   InactivationCause,
   MemberCauseLink,
@@ -26,6 +27,11 @@ export const MEMBER_LABELS = {
     [MemberCondition.SICKLE_CELL]: 'Drepanocitose',
     [MemberCondition.VON_WILLEBRAND]: 'Doença de Von Willebrand',
   } satisfies Record<MemberCondition, string>,
+  clinicalSeverity: {
+    [ClinicalSeverity.SEVERE]: 'Grave',
+    [ClinicalSeverity.MODERATE]: 'Moderada',
+    [ClinicalSeverity.MILD]: 'Ligeira',
+  } satisfies Record<ClinicalSeverity, string>,
   causeLink: {
     [MemberCauseLink.HEMOPHILIA_A]: 'Hemofilia A',
     [MemberCauseLink.HEMOPHILIA_B]: 'Hemofilia B',

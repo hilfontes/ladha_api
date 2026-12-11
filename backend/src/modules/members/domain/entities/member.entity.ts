@@ -14,6 +14,7 @@ import { Email } from '@/shared/domain/value-objects/email.vo';
 import { PhoneNumber } from '@/shared/domain/value-objects/phone-number.vo';
 import { YearMonth } from '@/shared/domain/value-objects/year-month.vo';
 import {
+  ClinicalSeverity,
   GuardianRelationship,
   InactivationCause,
   MemberCondition,
@@ -75,6 +76,8 @@ export interface MemberProfile {
   familySickleCell: boolean;
   familySickleCellDetails: string | null;
   conditions: MemberCondition[];
+  /** Só com uma doença marcada; null = não indicada. */
+  clinicalSeverity: ClinicalSeverity | null;
   healthDataConsentAt: Date | null;
   guardian: Guardian | null;
   notes: string | null;
@@ -99,6 +102,7 @@ export interface MemberProfileInput {
   familySickleCell: boolean;
   familySickleCellDetails?: string | null;
   conditions: MemberCondition[];
+  clinicalSeverity?: ClinicalSeverity | null;
   healthDataConsent: boolean;
   guardian?: {
     name: string;
@@ -890,6 +894,16 @@ function parseProfile(
     conditions.length > 0 && input.healthDataConsent
       ? (previousConsentAt ?? now)
       : null;
+  // A classificação clínica só existe para doentes hemofílicos (A ou B).
+  errors.check(
+    !input.clinicalSeverity ||
+      Object.values(ClinicalSeverity).includes(input.clinicalSeverity),
+    'clinicalSeverity',
+    'Classificação clínica inválida.',
+  );
+  const clinicalSeverity = hasHemophilia(conditions)
+    ? (input.clinicalSeverity ?? null)
+    : null;
 
   // E — Encarregado de educação (obrigatório para menores)
   // Só com uma data de nascimento válida (passada) é que a menoridade conta.
@@ -956,10 +970,19 @@ function parseProfile(
     familySickleCell: input.familySickleCell,
     familySickleCellDetails,
     conditions,
+    clinicalSeverity,
     healthDataConsentAt,
     guardian,
     notes,
   };
+}
+
+/** Hemofilia A ou B: os únicos doentes com classificação clínica. */
+export function hasHemophilia(conditions: readonly MemberCondition[]): boolean {
+  return (
+    conditions.includes(MemberCondition.HEMOPHILIA_A) ||
+    conditions.includes(MemberCondition.HEMOPHILIA_B)
+  );
 }
 
 // ─── Diferenças para a auditoria ────────────────────────────────────────────
@@ -983,6 +1006,7 @@ function profileSnapshot(p: MemberProfile): Record<string, FieldValue> {
     familySickleCell: p.familySickleCell,
     familySickleCellDetails: p.familySickleCellDetails,
     conditions: [...p.conditions].sort(),
+    clinicalSeverity: p.clinicalSeverity,
     healthDataConsent: p.healthDataConsentAt !== null,
     'guardian.name': p.guardian?.name ?? null,
     'guardian.relationship': p.guardian?.relationship ?? null,

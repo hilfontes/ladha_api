@@ -26,6 +26,8 @@ interface MemberDetail {
   address: string;
   hasPhoto: boolean;
   isFriend: boolean;
+  email: string | null;
+  clinicalSeverity: string | null;
   dues: { overdueMonths: number; isUpToDate: boolean };
   permissions: { canDelete: boolean; allowedStatusTransitions: string[] };
   statusHistory: { to: string; reason: string }[];
@@ -231,6 +233,62 @@ describe('Associados — UC-01 a UC-03 (e2e)', () => {
         },
       });
       expect(member.isFriend).toBe(false);
+    });
+
+    it('classificação clínica: só para hemofílicos; edita, e só aparece na exportação com dados de saúde', async () => {
+      const name = `Grave ${uniqueLetters()}`;
+      const member = await create({
+        fullName: name,
+        conditions: ['HEMOPHILIA_A'],
+        clinicalSeverity: 'SEVERE',
+        healthDataConsent: true,
+      });
+      expect(member.clinicalSeverity).toBe('SEVERE');
+
+      // Só para hemofílicos: na drepanocitose não é guardada.
+      const sickleCell = await create({
+        conditions: ['SICKLE_CELL'],
+        clinicalSeverity: 'SEVERE',
+        healthDataConsent: true,
+      });
+      expect(sickleCell.clinicalSeverity).toBeNull();
+
+      await api()
+        .post('/api/v1/members')
+        .send(ficha({ clinicalSeverity: 'MUITO_GRAVE' }))
+        .expect(400);
+
+      const updated = (
+        await api()
+          .put(`/api/v1/members/${member.id}`)
+          .send(
+            ficha({
+              fullName: name,
+              email: member.email,
+              conditions: ['HEMOPHILIA_A'],
+              clinicalSeverity: 'MILD',
+              healthDataConsent: true,
+            }),
+          )
+          .expect(200)
+      ).body as Envelope<MemberDetail>;
+      expect(updated.data.clinicalSeverity).toBe('MILD');
+
+      const csv = await api()
+        .get('/api/v1/members/export')
+        .query({ format: 'csv', search: name })
+        .expect(200);
+      expect(csv.text).not.toContain('Classificação clínica');
+      const withHealth = await api()
+        .get('/api/v1/members/export')
+        .query({
+          format: 'csv',
+          search: name,
+          includeHealthData: true,
+          reason: 'Teste da classificação clínica',
+        })
+        .expect(200);
+      expect(withHealth.text).toContain('Classificação clínica: Ligeira');
     });
   });
 

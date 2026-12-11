@@ -60,6 +60,7 @@ function profile(overrides: Partial<MemberProfile> = {}): MemberProfile {
     familySickleCell: false,
     familySickleCellDetails: null,
     conditions: [],
+    clinicalSeverity: null,
     healthDataConsentAt: null,
     guardian: null,
     notes: null,

@@ -80,6 +80,7 @@ export const MemberMapper = {
       familySickleCell: p.familySickleCell,
       familySickleCellDetails: p.familySickleCellDetails,
       conditions: [...p.conditions],
+      clinicalSeverity: p.clinicalSeverity,
       isFriend: member.isFriend(),
       healthDataConsentAt: p.healthDataConsentAt?.toISOString() ?? null,
       guardian: p.guardian

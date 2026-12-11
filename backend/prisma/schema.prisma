@@ -31,6 +31,13 @@ enum MemberCondition {
   VON_WILLEBRAND
 }
 
+/// Classificação clínica do doente hemofílico (UC-01, secção D). Dado de saúde (RN-09).
+enum ClinicalSeverity {
+  SEVERE
+  MODERATE
+  MILD
+}
+
 enum GuardianRelationship {
   FATHER
   MOTHER
@@ -81,6 +88,8 @@ model Member {
   familySickleCell        Boolean           @default(false) @map("family_sickle_cell")
   familySickleCellDetails String?           @map("family_sickle_cell_details") @db.VarChar(150)
   conditions              MemberCondition[]
+  /// Só para hemofílicos (HEMOPHILIA_A/B em `conditions`); null = não indicada.
+  clinicalSeverity        ClinicalSeverity? @map("clinical_severity")
   healthDataConsentAt     DateTime?         @map("health_data_consent_at") @db.Timestamptz(3)
   signedFormPath          String?           @map("signed_form_path") @db.VarChar(255)
 

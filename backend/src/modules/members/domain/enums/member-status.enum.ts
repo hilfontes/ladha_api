@@ -20,6 +20,13 @@ export enum MemberCondition {
   VON_WILLEBRAND = 'VON_WILLEBRAND',
 }
 
+/** Classificação clínica do doente hemofílico (UC-01, secção D). Dado de saúde (RN-09). */
+export enum ClinicalSeverity {
+  SEVERE = 'SEVERE',
+  MODERATE = 'MODERATE',
+  MILD = 'MILD',
+}
+
 /** Parentesco do encarregado de educação (UC-01, secção E). */
 export enum GuardianRelationship {
   FATHER = 'FATHER',

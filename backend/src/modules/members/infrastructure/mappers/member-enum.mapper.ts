@@ -1,4 +1,5 @@
 import {
+  ClinicalSeverity as PrismaClinicalSeverity,
   GuardianRelationship as PrismaGuardianRelationship,
   InactivationCause as PrismaInactivationCause,
   MemberCondition as PrismaMemberCondition,
@@ -6,6 +7,7 @@ import {
   MemberStatus as PrismaMemberStatus,
 } from '@/generated/prisma/client';
 import {
+  ClinicalSeverity,
   GuardianRelationship,
   InactivationCause,
   MemberCondition,
@@ -33,6 +35,11 @@ const CONDITION: Record<PrismaMemberCondition, MemberCondition> = {
   SICKLE_CELL: MemberCondition.SICKLE_CELL,
   VON_WILLEBRAND: MemberCondition.VON_WILLEBRAND,
 };
+const SEVERITY: Record<PrismaClinicalSeverity, ClinicalSeverity> = {
+  SEVERE: ClinicalSeverity.SEVERE,
+  MODERATE: ClinicalSeverity.MODERATE,
+  MILD: ClinicalSeverity.MILD,
+};
 const RELATIONSHIP: Record<PrismaGuardianRelationship, GuardianRelationship> = {
   FATHER: GuardianRelationship.FATHER,
   MOTHER: GuardianRelationship.MOTHER,
@@ -57,6 +64,7 @@ function invert<K extends string, V extends string>(
 const STATUS_TO_PRISMA = invert(STATUS);
 const OCCUPATION_TO_PRISMA = invert(OCCUPATION);
 const CONDITION_TO_PRISMA = invert(CONDITION);
+const SEVERITY_TO_PRISMA = invert(SEVERITY);
 const RELATIONSHIP_TO_PRISMA = invert(RELATIONSHIP);
 const CAUSE_TO_PRISMA = invert(CAUSE);
 
@@ -70,6 +78,10 @@ export const toDomainMemberCondition = (v: PrismaMemberCondition) =>
   CONDITION[v];
 export const toPrismaMemberCondition = (v: MemberCondition) =>
   CONDITION_TO_PRISMA[v];
+export const toDomainClinicalSeverity = (v: PrismaClinicalSeverity) =>
+  SEVERITY[v];
+export const toPrismaClinicalSeverity = (v: ClinicalSeverity) =>
+  SEVERITY_TO_PRISMA[v];
 export const toDomainGuardianRelationship = (v: PrismaGuardianRelationship) =>
   RELATIONSHIP[v];
 export const toPrismaGuardianRelationship = (v: GuardianRelationship) =>

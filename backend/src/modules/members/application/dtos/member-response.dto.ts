@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   GuardianRelationship,
   InactivationCause,
+  ClinicalSeverity,
   MemberCondition,
   MemberOccupation,
   MemberStatus,
@@ -176,6 +177,9 @@ export class MemberDetailDto extends MemberListItemDto {
 
   @ApiProperty({ enum: MemberCondition, isArray: true })
   conditions!: MemberCondition[];
+
+  @ApiProperty({ enum: ClinicalSeverity, nullable: true })
+  clinicalSeverity!: ClinicalSeverity | null;
 
   @ApiProperty({
     description: '"Amigo da LADHA": nenhuma ligação à causa marcada',

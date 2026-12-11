@@ -1,4 +1,5 @@
 import {
+  ClinicalSeverity,
   MemberCondition,
   MemberOccupation,
 } from '../../domain/enums/member-status.enum';
@@ -69,6 +70,9 @@ export function memberFormHtml({
   .disease-box { width: 66mm; border: 1.3px solid #1d2433; border-radius: 2mm; padding: 4mm 5mm; font-family: Arial, sans-serif; }
   .disease-box p { margin: 0 0 4mm; font-size: 10pt; }
   .disease-box .check { justify-content: space-between; margin: 4mm 0; font-family: 'Times New Roman', serif; }
+  .disease-box .severity { margin-top: 3mm; padding-top: 3mm; border-top: 1px solid #1d2433; }
+  .disease-box .severity p { margin: 0 0 1mm; font-size: 9.5pt; font-weight: bold; }
+  .disease-box .severity .check { margin: 1.5mm 0; font-weight: normal; }
   .extra { margin-top: 8mm; border-top: 1px solid #c8ced8; padding-top: 4mm; font-family: Arial, sans-serif; font-size: 9.5pt; color: #3c4658; }
   .extra .row { margin: 2.5mm 0; }
   .extra .value { font-family: Arial, sans-serif; font-size: 10pt; color: #1d2433; min-height: 5mm; }
@@ -117,6 +121,12 @@ export function memberFormHtml({
       <span class="check">Hemofilia B ${box(has(MemberCondition.HEMOPHILIA_B))}</span>
       <span class="check">Drepanocitose ${box(has(MemberCondition.SICKLE_CELL))}</span>
       <span class="check">D. Von Willebrand ${box(has(MemberCondition.VON_WILLEBRAND))}</span>
+      <div class="severity">
+        <p>Classificação clínica (hemofilia)</p>
+        <span class="check">Grave ${box(m.clinicalSeverity === ClinicalSeverity.SEVERE)}</span>
+        <span class="check">Moderada ${box(m.clinicalSeverity === ClinicalSeverity.MODERATE)}</span>
+        <span class="check">Ligeira ${box(m.clinicalSeverity === ClinicalSeverity.MILD)}</span>
+      </div>
     </div>
   </div>
 

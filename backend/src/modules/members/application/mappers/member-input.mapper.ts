@@ -21,6 +21,7 @@ export function toProfileInput(dto: MemberProfileDto): MemberProfileInput {
     familySickleCell: dto.familySickleCell,
     familySickleCellDetails: dto.familySickleCellDetails ?? null,
     conditions: dto.conditions,
+    clinicalSeverity: dto.clinicalSeverity ?? null,
     healthDataConsent: dto.healthDataConsent,
     guardian: dto.guardian
       ? {

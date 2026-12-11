@@ -15,11 +15,13 @@ import {
 import {
   toDomainGuardianRelationship,
   toDomainInactivationCause,
+  toDomainClinicalSeverity,
   toDomainMemberCondition,
   toDomainMemberOccupation,
   toDomainMemberStatus,
   toPrismaGuardianRelationship,
   toPrismaInactivationCause,
+  toPrismaClinicalSeverity,
   toPrismaMemberCondition,
   toPrismaMemberOccupation,
   toPrismaMemberStatus,
@@ -84,6 +86,9 @@ export function toDomainMember(
       familySickleCell: row.familySickleCell,
       familySickleCellDetails: row.familySickleCellDetails,
       conditions: row.conditions.map(toDomainMemberCondition),
+      clinicalSeverity: row.clinicalSeverity
+        ? toDomainClinicalSeverity(row.clinicalSeverity)
+        : null,
       healthDataConsentAt: row.healthDataConsentAt,
       guardian:
         row.guardianName && row.guardianRelationship && row.guardianPhone
@@ -151,6 +156,9 @@ export function toMemberWriteData(
     familySickleCell: p.familySickleCell,
     familySickleCellDetails: p.familySickleCellDetails,
     conditions: p.conditions.map(toPrismaMemberCondition),
+    clinicalSeverity: p.clinicalSeverity
+      ? toPrismaClinicalSeverity(p.clinicalSeverity)
+      : null,
     healthDataConsentAt: p.healthDataConsentAt,
     signedFormPath: member.signedFormPath,
     guardianName: p.guardian?.name ?? null,
