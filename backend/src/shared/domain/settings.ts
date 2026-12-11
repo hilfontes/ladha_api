@@ -132,7 +132,7 @@ export function defaultSettings(env: {
       shortName: 'LADHA',
       nif: null,
       address:
-        'Sede: Hospital Pediátrico David Bernardino, Província de Luanda, à Rua Amílcar Cabral, Distrito Urbano da Maianga, C.P. 3335',
+        'Sede: Hospital Pediátrico David Bernardino, Província de Luanda, à Rua Amílcar Cabral, Distrito Urbano da Maianga, C.P. 3067',
       phones: '222 39 15 45/14 42',
       fax: '222 39 18 36',
       email: null,
