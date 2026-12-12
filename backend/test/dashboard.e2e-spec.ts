@@ -78,6 +78,23 @@ describe('Dashboard API (e2e)', () => {
     expect(body.data.every((a) => a.status !== 'DRAFT')).toBe(true);
   });
 
+  it('GET /api/v1/activities/carousel (site público): só com cartaz e só dados públicos', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/activities/carousel')
+      .expect(200);
+    const body = res.body as Envelope<Record<string, unknown>[]>;
+    expect(body.data.length).toBeGreaterThan(0);
+    expect(body.data.length).toBeLessThanOrEqual(6);
+    for (const activity of body.data) {
+      expect(activity.posterUrl).toMatch(/^\/uploads\//);
+      expect(['PUBLISHED', 'SALES_CLOSED', 'COMPLETED']).toContain(
+        activity.status,
+      );
+      expect(activity).not.toHaveProperty('ticketsSold');
+      expect(activity).not.toHaveProperty('ticketTypes');
+    }
+  });
+
   it('GET /api/v1/activities/:id devolve 404 para id inexistente', async () => {
     await request(app.getHttpServer())
       .get('/api/v1/activities/nao-existe')

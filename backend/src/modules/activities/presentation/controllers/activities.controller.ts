@@ -44,6 +44,9 @@ import {
 } from '../../application/dtos/activity-response.dto';
 import { GetActivityUseCase } from '../../application/use-cases/get-activity/get-activity.use-case';
 import { GetFeaturedActivitiesUseCase } from '../../application/use-cases/get-featured-activities/get-featured-activities.use-case';
+import { GetPublicCarouselUseCase } from '../../application/use-cases/get-featured-activities/get-public-carousel.use-case';
+import { PublicActivityDto } from '../../application/dtos/public-activity.dto';
+import { Public } from '@/shared/presentation/decorators/auth.decorators';
 import { ListActivitiesUseCase } from '../../application/use-cases/list-activities/list-activities.use-case';
 import {
   ChangeActivityPosterUseCase,
@@ -66,6 +69,7 @@ export class ActivitiesController {
   constructor(
     private readonly listActivities: ListActivitiesUseCase,
     private readonly getFeaturedActivities: GetFeaturedActivitiesUseCase,
+    private readonly getPublicCarousel: GetPublicCarouselUseCase,
     private readonly getActivity: GetActivityUseCase,
     private readonly createActivity: CreateActivityUseCase,
     private readonly updateActivity: UpdateActivityUseCase,
@@ -99,6 +103,17 @@ export class ActivitiesController {
     @Query() query: FeaturedActivitiesQueryDto,
   ): Promise<ActivityResponseDto[]> {
     return this.getFeaturedActivities.execute(query.limit);
+  }
+
+  @Public()
+  @Get('carousel')
+  @ApiOperation({
+    summary:
+      'Site público — actividades do carrossel (em destaque e com cartaz; dados públicos)',
+  })
+  @ApiOkResponse({ type: PublicActivityDto, isArray: true })
+  carousel(): Promise<PublicActivityDto[]> {
+    return this.getPublicCarousel.execute();
   }
 
   @Post()

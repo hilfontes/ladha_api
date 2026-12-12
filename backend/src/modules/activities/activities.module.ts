@@ -3,6 +3,7 @@ import { POSTER_STORAGE } from './application/ports/poster-storage.port';
 import { ActivityDetailLoader } from './application/services/activity-detail.loader';
 import { GetActivityUseCase } from './application/use-cases/get-activity/get-activity.use-case';
 import { GetFeaturedActivitiesUseCase } from './application/use-cases/get-featured-activities/get-featured-activities.use-case';
+import { GetPublicCarouselUseCase } from './application/use-cases/get-featured-activities/get-public-carousel.use-case';
 import { ListActivitiesUseCase } from './application/use-cases/list-activities/list-activities.use-case';
 import {
   ChangeActivityPosterUseCase,
@@ -25,6 +26,7 @@ import { ActivitiesController } from './presentation/controllers/activities.cont
   providers: [
     ListActivitiesUseCase,
     GetFeaturedActivitiesUseCase,
+    GetPublicCarouselUseCase,
     GetActivityUseCase,
     CreateActivityUseCase,
     UpdateActivityUseCase,
