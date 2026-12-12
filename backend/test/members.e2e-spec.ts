@@ -306,6 +306,35 @@ describe('Associados — UC-01 a UC-03 (e2e)', () => {
         })
         .expect(200);
       expect(withHealth.text).toContain('Classificação clínica: Ligeira');
+
+      // Portal (UC-05): o próprio associado vê a classificação, nunca as notas internas.
+      await api()
+        .put(`/api/v1/members/${member.id}`)
+        .send(
+          ficha({
+            fullName: name,
+            email: member.email,
+            conditions: ['HEMOPHILIA_A'],
+            clinicalSeverity: 'MILD',
+            healthDataConsent: true,
+            notes: 'Nota interna confidencial',
+          }),
+        )
+        .expect(200);
+      const profile = (
+        await api()
+          .get('/api/v1/portal/profile')
+          .set('x-ladha-member-id', member.id)
+          .expect(200)
+      ).body as Envelope<Record<string, unknown>>;
+      expect(profile.data).toMatchObject({
+        fullName: name,
+        conditions: ['HEMOPHILIA_A'],
+        clinicalSeverity: 'MILD',
+      });
+      expect(profile.data).not.toHaveProperty('notes');
+      expect(JSON.stringify(profile.data)).not.toContain('Nota interna');
+      await api().get('/api/v1/portal/profile').expect(401);
     });
   });
 
