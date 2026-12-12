@@ -16,14 +16,24 @@ import {
   SETTINGS_STORE,
 } from '@/shared/application/ports/settings-store.port';
 import { RequestMeta } from '@/shared/application/request-meta';
-import { AdminAuthRepository } from '@/modules/admin-auth/infrastructure/admin-auth.prisma-repository';
+import { twoFactorExemptionView } from '@/modules/admin-auth/application/admin-auth.use-cases';
+import {
+  AdminAuthRepository,
+  type AuthAdminRecord,
+} from '@/modules/admin-auth/infrastructure/admin-auth.prisma-repository';
+import { TotpService } from '@/modules/admin-auth/infrastructure/totp';
+import { ScryptPasswordHasher } from '@/shared/infrastructure/security/scrypt-password-hasher';
 import {
   DomainValidationError,
   EntityNotFoundError,
 } from '@/shared/domain/errors/domain.error';
 import { AdminRole, AdminStatus, AdminUser } from '../domain/admin-user.entity';
 import { AdminUserRepository } from '../infrastructure/admin-user.prisma-repository';
-import { AdminUserDto, ChangeRoleDto } from './dtos/admin-user.dto';
+import {
+  AdminUserDto,
+  ChangeRoleDto,
+  TwoFactorExemptionDto,
+} from './dtos/admin-user.dto';
 
 const ENTITY = 'ADMIN_USER';
 const HOUR_MS = 60 * 60 * 1000;
@@ -44,6 +54,12 @@ export interface AdminUserView {
   twoFactorEnabled: boolean;
   member: { id: string; memberNumber: number; fullName: string } | null;
   sessionsRevokedAt: string | null;
+  /** Isenção temporária do 2FA em vigor, ou null. */
+  twoFactorExempt: {
+    until: string;
+    reason: string | null;
+    grantedBy: string | null;
+  } | null;
 }
 
 export type AdminAction =
@@ -65,6 +81,10 @@ export type AdminUserWithLink = AdminUserView & {
 const PASSWORD_RESET_MINUTES = 15;
 /** UC-A04 2.2 — motivo obrigatório para desbloquear. */
 const MIN_UNLOCK_REASON = 5;
+/** Isenção temporária do 2FA: duração escolhida pelo Super Admin (por omissão 7 dias). */
+export const MAX_TWO_FACTOR_EXEMPTION_DAYS = 90;
+const MIN_EXEMPTION_REASON = 5;
+const DAY_MS = 24 * HOUR_MS;
 
 /** UC-19 — gestão das contas da administração (ECR-32). */
 @Injectable()
@@ -79,6 +99,8 @@ export class AdminUsersUseCases {
     @Inject(NOTIFIER) private readonly notifier: INotifier,
     @Inject(CLOCK) private readonly clock: IClock,
     private readonly auth: AdminAuthRepository,
+    private readonly hasher: ScryptPasswordHasher,
+    private readonly totp: TotpService,
     config: ConfigService<EnvironmentVariables, true>,
   ) {
     this.appUrl = config
@@ -87,9 +109,14 @@ export class AdminUsersUseCases {
   }
 
   async list(): Promise<{ users: AdminUserView[]; activeSuperAdmins: number }> {
-    const records = await this.users.findAll();
+    const [records, exemptions] = await Promise.all([
+      this.users.findAll(),
+      this.exemptions(),
+    ]);
     return {
-      users: records.map(({ user, member }) => this.view(user, member)),
+      users: records.map(({ user, member }) =>
+        this.view(user, member, exemptions.get(user.id) ?? null),
+      ),
       activeSuperAdmins: records.filter((r) => r.user.isActiveSuperAdmin())
         .length,
     };
@@ -183,6 +210,126 @@ export class AdminUsersUseCases {
     return this.get(id);
   }
 
+  /**
+   * Isenção temporária do 2FA (só o Super Admin): durante `days` dias o
+   * administrador entra só com a password. Para se isentar a si próprio, o
+   * Super Admin confirma com a password e com um código actual do autenticador.
+   */
+  async grantTwoFactorExemption(
+    id: string,
+    dto: TwoFactorExemptionDto,
+    meta: RequestMeta,
+  ): Promise<AdminUserView> {
+    const user = await this.load(id);
+    const reason = dto.reason?.trim() ?? '';
+    const errors: Record<string, string[]> = {};
+    if (
+      !Number.isInteger(dto.days) ||
+      dto.days < 1 ||
+      dto.days > MAX_TWO_FACTOR_EXEMPTION_DAYS
+    ) {
+      errors.days = [
+        `Indique entre 1 e ${MAX_TWO_FACTOR_EXEMPTION_DAYS} dias.`,
+      ];
+    }
+    if (reason.length < MIN_EXEMPTION_REASON) {
+      errors.reason = [
+        `Indique o motivo (pelo menos ${MIN_EXEMPTION_REASON} caracteres).`,
+      ];
+    }
+    if (Object.keys(errors).length) throw new DomainValidationError(errors);
+    if (user.status !== AdminStatus.ACTIVE || user.isPendingActivation()) {
+      throw new DomainValidationError({
+        days: [
+          'Só se isentam contas activas (convite aceite e não bloqueadas).',
+        ],
+      });
+    }
+
+    const self = id === meta.actorId;
+    const record = await this.auth.findById(id);
+    if (!record) throw new EntityNotFoundError('AdminUser', id);
+    if (self) await this.confirmIdentity(record, dto);
+
+    const now = this.clock.now();
+    const until = new Date(now.getTime() + dto.days * DAY_MS);
+    await this.auth.update(id, {
+      twoFactorExemptUntil: until,
+      twoFactorExemptReason: reason,
+      twoFactorExemptByName: meta.actorName,
+    });
+    await this.audit.record({
+      action: 'ADMIN_2FA_EXEMPTION_GRANTED',
+      entityType: ENTITY,
+      entityId: id,
+      meta,
+      details: {
+        until: until.toISOString(),
+        days: dto.days,
+        reason,
+        self,
+        criticality: 'HIGH',
+      },
+    });
+    return this.get(id);
+  }
+
+  /** Termina já a isenção do 2FA (o próximo login volta a pedir o código). */
+  async revokeTwoFactorExemption(
+    id: string,
+    meta: RequestMeta,
+  ): Promise<AdminUserView> {
+    const record = await this.auth.findById(id);
+    if (!record) throw new EntityNotFoundError('AdminUser', id);
+    if (record.twoFactorExemptUntil) {
+      await this.auth.update(id, {
+        twoFactorExemptUntil: null,
+        twoFactorExemptReason: null,
+        twoFactorExemptByName: null,
+      });
+      await this.audit.record({
+        action: 'ADMIN_2FA_EXEMPTION_REVOKED',
+        entityType: ENTITY,
+        entityId: id,
+        meta,
+        details: { until: record.twoFactorExemptUntil.toISOString() },
+      });
+    }
+    return this.get(id);
+  }
+
+  /** O Super Admin que se isenta a si próprio prova a password e o autenticador. */
+  private async confirmIdentity(
+    record: AuthAdminRecord,
+    dto: TwoFactorExemptionDto,
+  ): Promise<void> {
+    const passwordOk =
+      Boolean(dto.password) &&
+      Boolean(record.passwordHash) &&
+      (await this.hasher.verify(dto.password!, record.passwordHash!));
+    if (!passwordOk) {
+      throw new DomainValidationError({
+        password: ['Password incorrecta.'],
+      });
+    }
+    const secret =
+      record.twoFactorEnabled && record.totpSecret
+        ? this.totp.decrypt(record.totpSecret)
+        : null;
+    if (
+      secret &&
+      !this.totp.verify(
+        secret,
+        (dto.code ?? '').replace(/\s/g, ''),
+        this.clock.now(),
+      )
+    ) {
+      throw new DomainValidationError({
+        code: ['Código do autenticador inválido ou expirado.'],
+      });
+    }
+  }
+
   /** Passo 5: desactivar/reactivar, desbloquear, forçar logout, reenviar convite. */
   async act(
     id: string,
@@ -250,6 +397,13 @@ export class AdminUsersUseCases {
         totpSecret: null,
         twoFactorFailedAttempts: 0,
         twoFactorLockedUntil: null,
+      });
+    }
+    if (action === 'deactivate') {
+      await this.auth.update(id, {
+        twoFactorExemptUntil: null,
+        twoFactorExemptReason: null,
+        twoFactorExemptByName: null,
       });
     }
     if (
@@ -320,7 +474,25 @@ export class AdminUsersUseCases {
   private async get(id: string): Promise<AdminUserView> {
     const record = (await this.users.findAll()).find((r) => r.user.id === id);
     if (!record) throw new EntityNotFoundError('AdminUser', id);
-    return this.view(record.user, record.member);
+    const exemptions = await this.exemptions();
+    return this.view(record.user, record.member, exemptions.get(id) ?? null);
+  }
+
+  /** Isenções do 2FA em vigor, por administrador. */
+  private async exemptions(): Promise<
+    Map<string, NonNullable<AdminUserView['twoFactorExempt']>>
+  > {
+    const now = this.clock.now();
+    const records = await this.auth.findActiveTwoFactorExemptions(now);
+    const map = new Map<
+      string,
+      NonNullable<AdminUserView['twoFactorExempt']>
+    >();
+    for (const record of records) {
+      const view = twoFactorExemptionView(record, now);
+      if (view) map.set(record.id, view);
+    }
+    return map;
   }
 
   private async load(id: string): Promise<AdminUser> {
@@ -364,6 +536,7 @@ export class AdminUsersUseCases {
   private view(
     user: AdminUser,
     member: { memberNumber: number; fullName: string } | null,
+    twoFactorExempt: AdminUserView['twoFactorExempt'] = null,
   ): AdminUserView {
     const p = user.snapshot;
     return {
@@ -381,6 +554,7 @@ export class AdminUsersUseCases {
       twoFactorEnabled: p.twoFactorEnabled,
       member: p.memberId && member ? { id: p.memberId, ...member } : null,
       sessionsRevokedAt: p.sessionsRevokedAt?.toISOString() ?? null,
+      twoFactorExempt,
     };
   }
 }

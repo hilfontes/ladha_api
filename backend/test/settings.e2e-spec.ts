@@ -434,5 +434,83 @@ describe('Configurações e administradores — UC-06 e UC-19 (e2e)', () => {
         ]),
       );
     });
+
+    it('isenção temporária do 2FA: valida dias e motivo, só contas activas, e pode ser terminada', async () => {
+      type AdminRow = {
+        id: string;
+        status: string;
+        pendingActivation: boolean;
+        twoFactorExempt: { until: string; reason: string } | null;
+      };
+      const list = async () =>
+        (
+          (await api().get('/api/v1/admin-users').expect(200))
+            .body as Envelope<{
+            users: AdminRow[];
+          }>
+        ).data.users;
+      const active = (await list()).find(
+        (u) => u.status === 'ACTIVE' && !u.pendingActivation,
+      )!;
+      const url = `/api/v1/admin-users/${active.id}/two-factor-exemption`;
+
+      for (const body of [
+        { days: 0, reason: 'Viagem de serviço' },
+        { days: 91, reason: 'Viagem de serviço' },
+        { days: 7, reason: 'abc' },
+      ]) {
+        await api().post(url).send(body).expect(422);
+      }
+
+      const pending = (
+        (
+          await api()
+            .post('/api/v1/admin-users')
+            .send({
+              fullName: 'Convite Pendente',
+              email: `pendente.${Date.now()}@ladha.example`,
+              role: 'ADMIN',
+            })
+            .expect(201)
+        ).body as Envelope<{ id: string }>
+      ).data;
+      await api()
+        .post(`/api/v1/admin-users/${pending.id}/two-factor-exemption`)
+        .send({ days: 7, reason: 'Viagem de serviço' })
+        .expect(422);
+
+      const before = Date.now();
+      const granted = (
+        (
+          await api()
+            .post(url)
+            .send({ days: 7, reason: 'Viagem de serviço' })
+            .expect(200)
+        ).body as Envelope<AdminRow>
+      ).data;
+      const until = new Date(granted.twoFactorExempt!.until).getTime();
+      expect(until - before).toBeGreaterThan(6.9 * 86_400_000);
+      expect(until - before).toBeLessThan(7.1 * 86_400_000);
+      expect(
+        (await list()).find((u) => u.id === active.id)?.twoFactorExempt?.reason,
+      ).toBe('Viagem de serviço');
+
+      const revoked = (
+        (await api().delete(url).expect(200)).body as Envelope<AdminRow>
+      ).data;
+      expect(revoked.twoFactorExempt).toBeNull();
+      const actions = (
+        await sql<{ action: string }>(
+          'select action from audit_logs where entity_id = $1 order by occurred_at',
+          [active.id],
+        )
+      ).map((r) => r.action);
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          'ADMIN_2FA_EXEMPTION_GRANTED',
+          'ADMIN_2FA_EXEMPTION_REVOKED',
+        ]),
+      );
+    });
   });
 });

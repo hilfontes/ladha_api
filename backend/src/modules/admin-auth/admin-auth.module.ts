@@ -24,6 +24,6 @@ import { SignInController } from './presentation/sign-in.controller';
     TotpService,
     { provide: APP_GUARD, useClass: AdminAuthGuard },
   ],
-  exports: [AdminAuthRepository],
+  exports: [AdminAuthRepository, TotpService],
 })
 export class AdminAuthModule {}

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -26,6 +27,7 @@ import {
 import {
   AdminUserDto,
   ChangeRoleDto,
+  TwoFactorExemptionDto,
 } from '../application/dtos/admin-user.dto';
 import { Roles } from '@/shared/presentation/decorators/auth.decorators';
 
@@ -108,6 +110,26 @@ export class AdminUsersController {
   @Get(':id/history')
   history(@Param('id', UUID) id: string) {
     return this.users.history(id);
+  }
+
+  @Post(':id/two-factor-exemption')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Isenção temporária do 2FA (dias, motivo; a si próprio: password + código)',
+  })
+  grantExemption(
+    @Param('id', UUID) id: string,
+    @Body() dto: TwoFactorExemptionDto,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.users.grantTwoFactorExemption(id, dto, meta);
+  }
+
+  @Delete(':id/two-factor-exemption')
+  @ApiOperation({ summary: 'Terminar já a isenção do 2FA' })
+  revokeExemption(@Param('id', UUID) id: string, @ReqMeta() meta: RequestMeta) {
+    return this.users.revokeTwoFactorExemption(id, meta);
   }
 
   @Post(':id/:action')

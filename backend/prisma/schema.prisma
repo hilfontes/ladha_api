@@ -604,6 +604,10 @@ model AdminUser {
   /// UC-A01 critério 3 — 5 códigos errados bloqueiam o 2FA durante 30 minutos.
   twoFactorFailedAttempts Int            @default(0) @map("two_factor_failed_attempts")
   twoFactorLockedUntil    DateTime?      @map("two_factor_locked_until") @db.Timestamptz(3)
+  /// Isenção temporária do 2FA concedida por um Super Admin (null = sem isenção).
+  twoFactorExemptUntil    DateTime?      @map("two_factor_exempt_until") @db.Timestamptz(3)
+  twoFactorExemptReason   String?        @map("two_factor_exempt_reason") @db.VarChar(300)
+  twoFactorExemptByName   String?        @map("two_factor_exempt_by_name") @db.VarChar(150)
   sessions                AdminSession[]
   createdAt               DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt               DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)

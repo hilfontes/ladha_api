@@ -55,6 +55,8 @@ export interface AdminSessionResult {
   previousSessionEnded: boolean;
   idleTimeoutMinutes: number;
   admin: { id: string; fullName: string; email: string; role: string };
+  /** Isenção temporária do 2FA usada neste login (fim da isenção), ou null. */
+  twoFactorExemptUntil: string | null;
 }
 
 export type AdminLoginResult =
@@ -72,6 +74,33 @@ export type AdminLoginResult =
 export type AdminAttempt =
   | { kind: 'match'; result: AdminLoginResult }
   | { kind: 'nomatch'; candidate: AuthAdminRecord | null };
+
+/** Fim da isenção do 2FA se ainda estiver em vigor; senão null (caducou ou não existe). */
+export function activeTwoFactorExemption(
+  admin: Pick<AuthAdminRecord, 'twoFactorExemptUntil'>,
+  now: Date,
+): Date | null {
+  const until = admin.twoFactorExemptUntil;
+  return until && until > now ? until : null;
+}
+
+/** Isenção do 2FA em vigor (para mostrar), ou null. */
+export function twoFactorExemptionView(
+  admin: Pick<
+    AuthAdminRecord,
+    'twoFactorExemptUntil' | 'twoFactorExemptReason' | 'twoFactorExemptByName'
+  >,
+  now: Date,
+): { until: string; reason: string | null; grantedBy: string | null } | null {
+  const until = activeTwoFactorExemption(admin, now);
+  return until
+    ? {
+        until: until.toISOString(),
+        reason: admin.twoFactorExemptReason,
+        grantedBy: admin.twoFactorExemptByName,
+      }
+    : null;
+}
 
 @Injectable()
 export class AdminAuthUseCases {
@@ -167,6 +196,15 @@ export class AdminAuthUseCases {
       failedLoginAttempts: 0,
       lastFailedLoginAt: null,
     });
+
+    // Isenção temporária do 2FA (concedida por um Super Admin): entra sem código.
+    const exemptUntil = activeTwoFactorExemption(admin, now);
+    if (exemptUntil) {
+      return {
+        step: 'SESSION',
+        session: await this.openSession(admin, false, meta, exemptUntil),
+      };
+    }
 
     const enrolled = admin.twoFactorEnabled && Boolean(admin.totpSecret);
     const required = enrolled || this.settings.system().twoFactorAdmins;
@@ -289,6 +327,9 @@ export class AdminAuthUseCases {
       twoFactorEnabled: Boolean(record?.twoFactorEnabled && record.totpSecret),
       passwordChangedAt: record?.passwordChangedAt?.toISOString() ?? null,
       idleTimeoutMinutes: this.settings.system().sessionTimeoutMinutes,
+      twoFactorExempt: record
+        ? twoFactorExemptionView(record, this.clock.now())
+        : null,
     };
   }
 
@@ -430,6 +471,7 @@ export class AdminAuthUseCases {
     admin: AuthAdminRecord,
     twoFactor: boolean,
     meta: RequestMeta,
+    exemptUntil: Date | null = null,
   ): Promise<AdminSessionResult> {
     const now = this.clock.now();
     // UC-A03 2.1 — sessão única: termina a anterior.
@@ -457,8 +499,13 @@ export class AdminAuthUseCases {
       'SUCCESS',
       {
         sessionId: session.id,
-        twoFactor: twoFactor ? 'TOTP' : null,
+        twoFactor: twoFactor ? 'TOTP' : exemptUntil ? 'EXEMPT' : null,
         previousSessionEnded: previous > 0,
+        ...(exemptUntil && {
+          twoFactorExemptUntil: exemptUntil.toISOString(),
+          twoFactorExemptReason: admin.twoFactorExemptReason,
+          twoFactorExemptBy: admin.twoFactorExemptByName,
+        }),
       },
     );
     const accessToken = this.tokens.sign(
@@ -477,6 +524,7 @@ export class AdminAuthUseCases {
         email: admin.email,
         role: admin.role,
       },
+      twoFactorExemptUntil: exemptUntil?.toISOString() ?? null,
     };
   }
 

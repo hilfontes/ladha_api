@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
@@ -44,4 +46,34 @@ export class ChangeRoleDto {
   @ApiProperty({ enum: AdminRole })
   @IsEnum(AdminRole)
   role!: AdminRole;
+}
+
+/** Isenção temporária do 2FA (só o Super Admin). */
+export class TwoFactorExemptionDto {
+  @ApiProperty({ example: 7, description: 'Duração em dias (1 a 90)' })
+  @Type(() => Number)
+  @IsInt()
+  days!: number;
+
+  @ApiProperty({ example: 'Telemóvel com o autenticador em reparação' })
+  @IsString()
+  @MaxLength(300)
+  reason!: string;
+
+  @ApiPropertyOptional({
+    description: 'Obrigatória quando o Super Admin se isenta a si próprio',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  password?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Código actual do autenticador — obrigatório ao isentar-se a si próprio (se tiver o 2FA activo)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  code?: string;
 }

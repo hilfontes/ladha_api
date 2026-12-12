@@ -23,6 +23,13 @@ export class AdminAuthRepository {
     return this.prisma.adminUser.findUnique({ where: { id } });
   }
 
+  /** Administradores com isenção do 2FA ainda em vigor. */
+  findActiveTwoFactorExemptions(now: Date): Promise<AuthAdminRecord[]> {
+    return this.prisma.adminUser.findMany({
+      where: { twoFactorExemptUntil: { gt: now } },
+    });
+  }
+
   findByInvitationHash(tokenHash: string): Promise<AuthAdminRecord | null> {
     return this.prisma.adminUser.findFirst({
       where: { invitationTokenHash: tokenHash },
