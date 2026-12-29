@@ -94,10 +94,10 @@ export const SITE_SECTIONS = [
   'focus',
   'programme',
   'partners',
-  'volunteer',
-  'support',
   'statutes',
   'contacts',
+  'volunteer',
+  'support',
 ] as const;
 export type SiteSectionKey = (typeof SITE_SECTIONS)[number];
 
@@ -465,7 +465,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
   },
   volunteer: {
-    ...section('Voluntariado', 'Voluntariado', 'Como ser voluntário', {
+    ...section('Como ajudar', 'Voluntariado', 'Como ser voluntário', {
       intro:
         'Se quer ser voluntário na LADHA, dirija-se à sede da nossa instituição ou ligue para um dos nossos contactos, apresente-se como candidato a voluntário e solicite uma entrevista. Depois, preencha a Ficha de Inscrição de Voluntariado.',
     }),
