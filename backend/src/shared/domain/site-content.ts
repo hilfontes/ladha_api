@@ -62,6 +62,19 @@ export interface SiteContent {
     note: string;
   };
   partners: SiteSection & { items: SiteCard[] };
+  volunteer: SiteSection & {
+    /** Título por cima das qualidades ("O voluntário deve ser"). */
+    itemsTitle: string;
+    items: SiteCard[];
+    /** Botão que leva aos Contactos (vazio: sem botão). */
+    ctaButton: string;
+  };
+  support: SiteSection & {
+    /** Número da conta bancária para donativos. */
+    account: string;
+    iban: string;
+    note: string;
+  };
   statutes: SiteSection & {
     items: SiteCard[];
     documentLabel: string;
@@ -81,12 +94,16 @@ export const SITE_SECTIONS = [
   'focus',
   'programme',
   'partners',
+  'volunteer',
+  'support',
   'statutes',
   'contacts',
 ] as const;
 export type SiteSectionKey = (typeof SITE_SECTIONS)[number];
 
 export const SITE_MAX_CARDS = 6;
+/** As qualidades do voluntário são sete no texto de origem. */
+export const SITE_MAX_VOLUNTEER_CARDS = 8;
 
 /** Regras de cada campo: tamanho máximo, obrigatório, várias linhas. */
 export interface SiteTextRule {
@@ -164,6 +181,24 @@ export const SITE_SECTION_RULES: Record<
   partners: {
     lists: {
       items: { min: 1, max: SITE_MAX_CARDS, titleMax: 80, textMax: 300 },
+    },
+  },
+  volunteer: {
+    lists: {
+      items: {
+        min: 0,
+        max: SITE_MAX_VOLUNTEER_CARDS,
+        titleMax: 60,
+        textMax: 300,
+      },
+    },
+    texts: { itemsTitle: { max: 80 }, ctaButton: { max: 40 } },
+  },
+  support: {
+    texts: {
+      account: { max: 40 },
+      iban: { max: 40 },
+      note: { max: 300, multiline: true },
     },
   },
   statutes: {
@@ -428,6 +463,45 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         'Financiamento das campanhas e do fundo social.',
       ),
     ],
+  },
+  volunteer: {
+    ...section('Voluntariado', 'Voluntariado', 'Como ser voluntário', {
+      intro:
+        'Se quer ser voluntário na LADHA, dirija-se à sede da nossa instituição ou ligue para um dos nossos contactos, apresente-se como candidato a voluntário e solicite uma entrevista. Depois, preencha a Ficha de Inscrição de Voluntariado.',
+    }),
+    itemsTitle: 'O voluntário deve ser',
+    items: [
+      card(
+        'Participativo',
+        'Participar nas diferentes actividades e até nos próprios órgãos da instituição.',
+      ),
+      card('Comprometido', 'Comprometer-se com a causa que defende.'),
+      card(
+        'Capacitado / Formado',
+        'O voluntário deve procurar formação para a actividade que irá desenvolver.',
+      ),
+      card(
+        'Motivado',
+        'Uma das características fundamentais para a continuidade do voluntariado.',
+      ),
+      card(
+        'Disponível',
+        'Para as tarefas a que se propõe, assim como para a formação e a participação.',
+      ),
+      card('Polivalente', 'A participação deve ser diversificada.'),
+      card('Cooperativo', 'Cooperar e ser capaz de trabalhar em equipa.'),
+    ],
+    ctaButton: 'Quero ser voluntário',
+  },
+  support: {
+    ...section('Apoiar', 'Donativos', 'Como apoiar', {
+      inMenu: false,
+      intro:
+        'Pode apoiar a Liga dos Amigos de Doentes Hematológicos de Angola (LADHA) fazendo uma doação simbólica.',
+    }),
+    account: '2087400633001',
+    iban: '000600000874006330153',
+    note: 'A quota mínima é de 1.000 Kz.',
   },
   statutes: {
     ...section('Estatutos', 'Transparência', 'Os nossos Estatutos', {

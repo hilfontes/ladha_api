@@ -266,6 +266,14 @@ export class SiteContentDto {
   @IsObject()
   partners!: Record<string, unknown>;
 
+  @ApiProperty({ description: 'Como ser voluntário (qualidades e botão)' })
+  @IsObject()
+  volunteer!: Record<string, unknown>;
+
+  @ApiProperty({ description: 'Como apoiar (conta, IBAN e nota)' })
+  @IsObject()
+  support!: Record<string, unknown>;
+
   @ApiProperty({ description: 'Estatutos (resumo e ligação para o PDF)' })
   @IsObject()
   statutes!: Record<string, unknown>;
